@@ -3300,22 +3300,7 @@ static void set_yc_mode()
 			* frame_clocks was counted across both fields.
 			*/
 			if(current_video_info.interlaced)
-			{
 				frame_ticks *= 2;
-
-				/*
-				 * MiSTer MediaCenter menu core: its fields alternate
-				 * 263/262 (NTSC) or 313/312 (PAL) lines, so twice one field
-				 * is one line off the 525/625-line frame (0.19%, about 7 kHz
-				 * on the subcarrier: no colour on composite and S-Video).
-				 * Scale the measured field to the whole frame instead.
-				 */
-				const uint32_t ht = current_video_info.htime;
-				const uint32_t frame_lines = pal ? 625 : 525;
-				const uint32_t field_lines = ht ? (current_video_info.vtime + ht / 2) / ht : 0;
-				if(is_menu() && (field_lines == frame_lines / 2 || field_lines == frame_lines / 2 + 1))
-					frame_ticks = (uint32_t)div_round_u64((uint64_t)current_video_info.vtime * frame_lines, field_lines);
-			}
 
 			CLK_VIDEO = current_video_info.frame_clocks * 100.0 /
 				frame_ticks;
@@ -3372,7 +3357,14 @@ static void set_yc_mode()
 		snprintf(yc_key_expand, sizeof(yc_key_expand), "%s_%.2f", yc_key, prate);
 		printf("Calculated YC parameters for '%s': %s PHASE_INC=%lld, COLORBURST_START=%d, COLORBURST_END=%d\n", yc_key, pal ? "PAL" : (cfg.ntsc_mode == 1) ? "PAL60" : (cfg.ntsc_mode == 2) ? "PAL-M" : "NTSC", PHASE_INC, COLORBURST_START, COLORBURST_END);
 
-		for (uint i = 0; i < sizeof(yc_modes) / sizeof(yc_modes[0]); i++)
+		/*
+		 * MiSTer MediaCenter: the MENU_ lines of yc.txt are tuned for the
+		 * official menu core. Ours has other timings (13.5 MHz, 858/864
+		 * pixels per line): at 480i "MENU_59.9i" put the subcarrier about
+		 * 3.6 kHz off and composite and S-Video lost the colour. The value
+		 * calculated above is right for our core, so keep it.
+		 */
+		for (uint i = 0; !is_menu() && i < sizeof(yc_modes) / sizeof(yc_modes[0]); i++)
 		{
 		if (!strcasecmp(yc_modes[i].key, yc_key) || !strcasecmp(yc_modes[i].key, yc_key_expand))
 			{
