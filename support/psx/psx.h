@@ -12,4 +12,7 @@ void psx_reset();
 void psx_swap_disc();
 void psx_boot_hold(int hold);
 
+char is_psx();
+
+
 #endif
