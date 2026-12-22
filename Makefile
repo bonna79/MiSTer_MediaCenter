@@ -140,16 +140,19 @@ DVDNAV ?= dvdnav-arm
 XMP ?= xmp-arm
 # build number written on the splash (the CI passes its run number)
 MC_BUILD ?= locale
+# https for IPTV: Mbed TLS, installed into the FFmpeg prefix by
+# tools/mediacenter/build_mbedtls.sh (left out when it is not there)
+MBEDTLS_LIBS = $(if $(wildcard $(FFMPEG)/lib/libmbedtls.a),-lmbedtls -lmbedx509 -lmbedcrypto)
 MEDIACENTER = $(BUILDDIR)/mediacenter
 
 .PHONY: mediacenter
 mediacenter: $(MEDIACENTER)
 
-$(MEDIACENTER): tools/mediacenter/mediacenter.c tools/mediacenter/dvd.c tools/mediacenter/zctest.c tools/mediacenter/zerocopy.c tools/mediacenter/accel.c tools/mediacenter/accel_link.c tools/mediacenter/audio_ui.c tools/mediacenter/cdda.c tools/mediacenter/modplay.c tools/mediacenter/jellyfin.c tools/mediacenter/subs.c tools/mediacenter/audio_font.h tools/mediacenter/splash.h tools/mediacenter/flags.h tools/vcd_player/vcd_player.c tools/vcd_player/pl_mpeg.h tools/vcd_player/vcd_font.h tools/vcd_player/vcd_font_latin1.h tools/vcd_player/vcd_font_cjk.h
+$(MEDIACENTER): tools/mediacenter/mediacenter.c tools/mediacenter/dvd.c tools/mediacenter/zctest.c tools/mediacenter/zerocopy.c tools/mediacenter/accel.c tools/mediacenter/accel_link.c tools/mediacenter/audio_ui.c tools/mediacenter/cdda.c tools/mediacenter/modplay.c tools/mediacenter/jellyfin.c tools/mediacenter/iptv.c tools/mediacenter/subs.c tools/mediacenter/audio_font.h tools/mediacenter/splash.h tools/mediacenter/flags.h tools/vcd_player/vcd_player.c tools/vcd_player/pl_mpeg.h tools/vcd_player/vcd_font.h tools/vcd_player/vcd_font_latin1.h tools/vcd_player/vcd_font_cjk.h
 	@mkdir -p $(BUILDDIR)
 	$(Q)$(info $@)
 	$(Q)$(CC) -O2 -fno-tree-vectorize -g -Wall -std=gnu99 -DMC_BUILD='"$(MC_BUILD)"' -I$(FFMPEG)/include -I$(DVDNAV)/include -I$(XMP)/include -o $@ $< \
-		-L$(FFMPEG)/lib -L$(DVDNAV)/lib -L$(XMP)/lib -Wl,-Bstatic -lxmp -ldvdnav -ldvdread -lavformat -lavcodec -lswscale -lswresample -lavutil \
+		-L$(FFMPEG)/lib -L$(DVDNAV)/lib -L$(XMP)/lib -Wl,-Bstatic -lxmp -ldvdnav -ldvdread -lavformat -lavcodec -lswscale -lswresample -lavutil $(MBEDTLS_LIBS) \
 		-Wl,-Bdynamic -ldl -lm -lpthread
 	$(Q)cp $@ $@.elf
 	$(Q)$(STRIP) $@

@@ -30,6 +30,16 @@ for p in "$HERE"/ffmpeg-*.patch; do
 	fi
 done
 
+# https (IPTV lists and streams) when Mbed TLS was installed into the prefix
+# by build_mbedtls.sh. FFmpeg then needs --enable-version3 (LGPL v3), as
+# Mbed TLS is Apache-2.0; the player is GPL v3, so that changes nothing for it.
+TLS=""
+PROTOCOLS=file,http,tcp,crypto
+if [ -f "$PREFIX/lib/libmbedtls.a" ]; then
+	TLS="--enable-version3 --enable-mbedtls --extra-cflags=-I$PREFIX/include --extra-ldflags=-L$PREFIX/lib"
+	PROTOCOLS=$PROTOCOLS,tls,https
+fi
+
 BUILD=$(mktemp -d)
 cd "$BUILD"
 "$SRC/configure" \
@@ -46,8 +56,8 @@ cd "$BUILD"
 	--enable-decoder=$VIDEO_DECODERS,$AUDIO_DECODERS,$SUB_DECODERS \
 	--enable-demuxer=$DEMUXERS \
 	--enable-parser=$PARSERS \
-	--enable-protocol=file,http,tcp \
-	--enable-neon
+	--enable-protocol=$PROTOCOLS \
+	--enable-neon $TLS
 make -j"$(nproc)"
 make install
 rm -rf "$BUILD"

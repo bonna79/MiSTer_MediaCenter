@@ -43,11 +43,15 @@ jobs:
         id: ffmpeg-cache
         with:
           path: ffmpeg-arm
-          key: ffmpeg-n6.1.2-${{ hashFiles('tools/mediacenter/build_ffmpeg.sh', 'tools/mediacenter/ffmpeg-*.patch') }}
+          key: ffmpeg-n6.1.2-mbedtls-3.6.8-${{ hashFiles('tools/mediacenter/build_ffmpeg.sh', 'tools/mediacenter/build_mbedtls.sh', 'tools/mediacenter/ffmpeg-*.patch') }}
 
       - name: Build FFmpeg for the MiSTer ARM
         if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
         run: |
+          # Mbed TLS (Apache-2.0) first, into the same prefix: https for IPTV
+          git clone --depth 1 -b v3.6.8 --recurse-submodules --shallow-submodules https://github.com/Mbed-TLS/mbedtls.git mbedtls-src
+          test "$(git -C mbedtls-src rev-parse HEAD)" = 82e69999f91126589a28b70dd75b69fbcabe2711
+          tools/mediacenter/build_mbedtls.sh mbedtls-src "$PWD/ffmpeg-arm"
           git clone --depth 1 -b n6.1.2 https://github.com/FFmpeg/FFmpeg.git ffmpeg-src
           tools/mediacenter/build_ffmpeg.sh ffmpeg-src "$PWD/ffmpeg-arm"
 

@@ -395,6 +395,10 @@ static int open_audio_track(int index)
 	int stream = mc.audio_tracks[index];
 	mc.adec = open_decoder(stream);
 	if (!mc.adec) return -1;
+	// media_open leaves out the packets of the other audio tracks: the one
+	// chosen with up/down is read from now on (an HLS channel downloads it)
+	for (int t = 0; t < mc.num_audio_tracks; t++)
+		mc.fmt->streams[mc.audio_tracks[t]]->discard = t == index ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
 
 	AVChannelLayout out = AV_CHANNEL_LAYOUT_STEREO;
 	if (swr_alloc_set_opts2(&mc.swr, &out, AV_SAMPLE_FMT_S16, MC_AUDIO_RATE,
@@ -415,6 +419,10 @@ static int open_audio_track(int index)
 static AVIOContext *media_io = NULL;
 // Options for opening a stream over the network (Jellyfin: its headers).
 static AVDictionary *media_opts = NULL;
+// IPTV: the tallest picture wanted (0: any). A channel that offers the same
+// programme in several qualities (HLS variants) plays the tallest one up to
+// this height, or the lowest one when they are all taller.
+static int media_max_h = 0;
 // Where the last video was when Stop took it back to the start (-1: not stopped).
 static double stop_pos = -1;
 static int svcd_on = 0;
@@ -474,6 +482,42 @@ static void media_close(void)
 	mc.vstream = mc.astream = -1;
 }
 
+// IPTV (media_max_h): among the video streams (the variants of an HLS
+// channel), the tallest one not above media_max_h, the one with the higher
+// bitrate between two as tall; when all are taller, the lowest one.
+static int stream_in_program(const AVProgram *p, unsigned idx)
+{
+	for (unsigned k = 0; k < p->nb_stream_indexes; k++)
+		if (p->stream_index[k] == idx) return 1;
+	return 0;
+}
+
+static int pick_variant(int best)
+{
+	int pick = -1, ph = 0, nvideo = 0;
+	int64_t pbr = 0;
+	int low = -1, lh = 0;
+	for (unsigned i = 0; i < mc.fmt->nb_streams; i++)
+	{
+		AVStream *st = mc.fmt->streams[i];
+		if (st->codecpar->codec_type != AVMEDIA_TYPE_VIDEO || (st->disposition & AV_DISPOSITION_ATTACHED_PIC)) continue;
+		int h = st->codecpar->height;
+		if (h <= 0 || !avcodec_find_decoder(st->codecpar->codec_id)) continue; // HEVC...: not in this player
+		nvideo++;
+		AVDictionaryEntry *vb = av_dict_get(st->metadata, "variant_bitrate", NULL, 0);
+		int64_t br = vb ? strtoll(vb->value, NULL, 10) : st->codecpar->bit_rate;
+		if (h <= media_max_h && (h > ph || (h == ph && br > pbr))) { pick = (int)i; ph = h; pbr = br; }
+		if (low < 0 || h < lh) { low = (int)i; lh = h; }
+	}
+	if (pick < 0) pick = low;
+	if (pick < 0) return best;
+	AVCodecParameters *c = mc.fmt->streams[pick]->codecpar;
+	if (nvideo > 1 || c->height > media_max_h)
+		printf("mediacenter: IPTV: %d versioni video, scelta %dx%d (massimo %d righe)%s\n", nvideo, c->width, c->height, media_max_h,
+			c->height > media_max_h ? ", nessuna piu' bassa: potrebbe scattare" : "");
+	return pick;
+}
+
 static int media_open(const char *path)
 {
 	yuv_stream = -1;
@@ -507,6 +551,7 @@ static int media_open(const char *path)
 
 	mc.vstream = av_find_best_stream(mc.fmt, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
 	if (mc.vstream >= 0 && (mc.fmt->streams[mc.vstream]->disposition & AV_DISPOSITION_ATTACHED_PIC)) mc.vstream = -1;
+	if (mc.vstream >= 0 && media_max_h > 0) mc.vstream = pick_variant(mc.vstream);
 	if (mc.vstream >= 0)
 	{
 		mc.vdec = open_decoder(mc.vstream);
@@ -514,12 +559,18 @@ static int media_open(const char *path)
 	}
 
 	int best_audio = av_find_best_stream(mc.fmt, AVMEDIA_TYPE_AUDIO, -1, mc.vstream, NULL, 0);
-	for (unsigned i = 0; i < mc.fmt->nb_streams && mc.num_audio_tracks < 16; i++)
-	{
-		if (mc.fmt->streams[i]->codecpar->codec_type != AVMEDIA_TYPE_AUDIO) continue;
-		if ((int)i == best_audio) mc.audio_track = mc.num_audio_tracks;
-		mc.audio_tracks[mc.num_audio_tracks++] = i;
-	}
+	// IPTV: the variants are programs, each with its own copy of the sound;
+	// the audio tracks are those of the chosen picture's program
+	// (all of them when that program has none)
+	AVProgram *prog = mc.vstream >= 0 && media_max_h > 0 ? av_find_program_from_stream(mc.fmt, NULL, mc.vstream) : NULL;
+	for (int pass = 0; pass < 2 && !mc.num_audio_tracks; pass++, prog = NULL)
+		for (unsigned i = 0; i < mc.fmt->nb_streams && mc.num_audio_tracks < 16; i++)
+		{
+			if (mc.fmt->streams[i]->codecpar->codec_type != AVMEDIA_TYPE_AUDIO) continue;
+			if (prog && !stream_in_program(prog, i)) continue;
+			if ((int)i == best_audio) mc.audio_track = mc.num_audio_tracks;
+			mc.audio_tracks[mc.num_audio_tracks++] = i;
+		}
 	// MC_AUDIO_LANG (Impostazioni): the first track in that language, when
 	// the file names the languages; otherwise the one chosen above
 	const char *want = getenv("MC_AUDIO_LANG");
@@ -3150,6 +3201,7 @@ static void add_source(const char *label, const char *path)
 }
 
 static int jf_enabled(void);
+static int iptv_enabled(void);
 
 static void scan_sources(void)
 {
@@ -3185,6 +3237,7 @@ static void scan_sources(void)
 	}
 	if (dir_has_entries("/media/fat/cifs")) add_source(TR("Rete (CIFS)"), "/media/fat/cifs");
 	if (jf_enabled()) add_source("Jellyfin", "jellyfin:");
+	if (iptv_enabled()) add_source("IPTV", "iptv:");
 	add_source(TR("Impostazioni"), "settings:");
 	add_source(TR("Regola CRT (dimensioni e posizione)"), "crt:");
 }
@@ -5113,6 +5166,7 @@ static void show_splash(void)
 }
 
 #include "jellyfin.c"
+#include "iptv.c"
 
 static int run_browser(void)
 {
@@ -5145,6 +5199,11 @@ static int run_browser(void)
 		if (!strcmp(sources[sel].path, "jellyfin:"))
 		{
 			if (jf_browse()) break;
+			continue;
+		}
+		if (!strcmp(sources[sel].path, "iptv:"))
+		{
+			if (iptv_browse()) break;
 			continue;
 		}
 		if (!sources[sel].path[0])

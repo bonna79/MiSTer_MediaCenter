@@ -204,6 +204,16 @@ static const char *const tr_table[][LANG_COUNT] =
 	{ "Non riesco ad aprire questo titolo", "Cannot open this title", "No se puede abrir este t\355tulo", "Impossible d'ouvrir ce titre", "Titel kann nicht ge\366ffnet werden", "このタイトルを開けません", "无法打开此标题" },
 	{ "Carico l'elenco...", "Loading the list...", "Cargando la lista...", "Chargement de la liste...", "Lade Liste...", "リストを読み込み中...", "正在加载列表..." },
 	{ "Niente da riprodurre qui", "Nothing to play here", "Nada que reproducir aqu\355", "Rien \340 lire ici", "Nichts abzuspielen", "再生できるものがありません", "此处没有可播放的内容" },
+	// IPTV
+	{ "Tutti i canali", "All channels", "Todos los canales", "Toutes les cha\356nes", "Alle Sender", "すべてのチャンネル", "所有频道" },
+	{ "Altri canali", "Other channels", "Otros canales", "Autres cha\356nes", "Weitere Sender", "その他のチャンネル", "其他频道" },
+	{ "Nessun canale in questa lista", "No channels in this list", "No hay canales en esta lista", "Aucune cha\356ne dans cette liste", "Keine Sender in dieser Liste", "このリストにチャンネルがありません", "此列表中没有频道" },
+	{ "Lista non disponibile", "List not available", "Lista no disponible", "Liste indisponible", "Liste nicht verf\374gbar", "リストを利用できません", "列表不可用" },
+	{ "Canale non disponibile", "Channel not available", "Canal no disponible", "Cha\356ne indisponible", "Sender nicht verf\374gbar", "チャンネルを利用できません", "频道不可用" },
+	{ "Apro il canale...", "Opening the channel...", "Abriendo el canal...", "Ouverture de la cha\356ne...", "\326ffne Sender...", "チャンネルを開いています...", "正在打开频道..." },
+	{ "Riconnessione...", "Reconnecting...", "Reconectando...", "Reconnexion...", "Neu verbinden...", "再接続中...", "正在重新连接..." },
+	{ "IN DIRETTA", "LIVE", "EN DIRECTO", "EN DIRECT", "LIVE", "ライブ", "直播" },
+	{ "Canale", "Channel", "Canal", "Cha\356ne", "Sender", "チャンネル", "频道" },
 	// audio screen, audio CD, tracker modules
 	{ "Rete", "Network", "Red", "R\351seau", "Netzwerk", "Network", "Network" },
 	{ "Disco", "Disc", "Disco", "Disque", "Disc", "Disc", "Disc" },
@@ -1196,6 +1206,7 @@ typedef struct
 	int legend_n;
 	const char *format_label; // MediaCenter: the format box in place of the legend
 	const char *format_button; // its key's label (NULL: Chiudi)
+	int live;       // MediaCenter IPTV: a live channel, only the time watched, no bar
 } osd_info_t;
 
 static const char *exit_question = "Uscire dal Video CD?";
@@ -1307,7 +1318,8 @@ static void osd_draw(const osd_info_t *info)
 	static const char *const audio[] = { "Audio Stereo", "Audio Sinistro", "Audio Destro" };
 	format_time(info->time, t1, sizeof(t1));
 	format_time(info->duration, t2, sizeof(t2));
-	snprintf(buf, sizeof(buf), "%s / %s", t1, t2);
+	if (info->live) snprintf(buf, sizeof(buf), "%s", t1);
+	else snprintf(buf, sizeof(buf), "%s / %s", t1, t2);
 	int time_x = fb_w - mx - text_width(buf);
 	ovl_text(time_x, status_y, buf);
 	icon_with_shadow(mx, status_y, info->state);
@@ -1329,17 +1341,20 @@ static void osd_draw(const osd_info_t *info)
 		if (room > 0) ovl_text(lx, ly, cut);
 	}
 
-	// Progress bar.
-	int bw = fb_w - 2 * mx;
+	// Progress bar (none for a live channel).
+	int bw = info->live ? 0 : fb_w - 2 * mx;
 	int bh = SY(3);
 	double f = info->duration > 0 ? info->time / info->duration : 0;
 	if (f < 0) f = 0;
 	if (f > 1) f = 1;
 	int fill = (int)(bw * f);
-	ovl_rect(mx + 1, bar_y + 1, bw, bh, 0, SHADE_A / 2);
-	ovl_rect(mx, bar_y, bw, bh, 255, 80);
-	ovl_rect(mx, bar_y, fill, bh, 255, TEXT_A);
-	ovl_rect(mx + fill - SX(1), bar_y - SY(2), SX(3), bh + SY(4), 255, TEXT_A);
+	if (bw)
+	{
+		ovl_rect(mx + 1, bar_y + 1, bw, bh, 0, SHADE_A / 2);
+		ovl_rect(mx, bar_y, bw, bh, 255, 80);
+		ovl_rect(mx, bar_y, fill, bh, 255, TEXT_A);
+		ovl_rect(mx + fill - SX(1), bar_y - SY(2), SX(3), bh + SY(4), 255, TEXT_A);
+	}
 
 	// Button legend, or the exit confirmation.
 	if (info->confirm_exit)
