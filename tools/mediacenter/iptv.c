@@ -17,8 +17,12 @@
 // list, B (Stop) goes back to the list; there is nothing to seek or pause.
 // The certificates of https servers are not checked (no list of authorities
 // on the MiSTer), as for most IPTV players.
+// "Sintonizza canali" (first row of a list) tries every channel and writes
+// the ones that play well, once each, to "<list> (sintonizzati).m3u" in
+// /media/fat/IPTV (see Tuning below).
 // ---------------------------------------------------------------------------
 
+#include <ctype.h>
 #include <dirent.h>
 
 #define IPTV_DIR "/media/fat/IPTV"
@@ -254,6 +258,11 @@ static char *iptv_dup(const char *s)
 static void iptv_join(char *dst, size_t len, const char *src, const char *u)
 {
 	if (strstr(u, "://")) { snprintf(dst, len, "%s", u); return; }
+	if (u[0] == '/' && u[1] == '/' && iptv_is_url(src)) // "//host/path": the list's scheme
+	{
+		snprintf(dst, len, "%.*s%s", (int)(strchr(src, ':') - src + 1), src, u);
+		return;
+	}
 	if (u[0] == '/')
 	{
 		const char *host = iptv_is_url(src) ? strstr(src, "://") + 3 : NULL;
@@ -605,6 +614,444 @@ static int iptv_play(const int *ids, int n, int *pos, const char *title)
 	}
 }
 
+// --- Tuning ----------------------------------------------------------------------
+//
+// "Sintonizza canali": every channel of the list is opened for a few seconds
+// (a few at a time, nothing is played) and the ones this player shows well
+// are written to a new list, "<list> (sintonizzati).m3u" in /media/fat/IPTV:
+//   6  H.264 up to 30 fps, 1024..2048 x up to 720, progressive (accelerator)
+//   5  the same above 720 lines (1080p25/30, accelerator)
+//   4  up to 30 fps, up to 720 x 576 (light on the ARM)
+//   3  H.264 720p above 30 fps, progressive (accelerator, every other picture)
+//   2  up to 30 fps, other sizes up to 1280 x 720 (ARM, e.g. 960 x 540)
+//   0  left out: not opened, no picture decoder (HEVC...), 1080 above 30
+//      fps, 50 fps on the ARM, interlaced HD (on the ARM)
+// Audio only channels (radio) get 1. Of the channels with the same name
+// (without "(1080p)", "[Geo-blocked]", circled letters, "HD"...) only the one
+// with the most points stays, the first in the list between equals.
+
+#define IPTV_TUNE_THREADS 3  // at most, see iptv_tune_threads
+#define IPTV_TUNE_SECS 12.0 // the longest a channel is tried
+
+typedef struct
+{
+	int tried; // 0: not tried (B pressed first)
+	int score;
+	int w, h;
+	double fps;
+	char why[48];
+} iptv_tune_t;
+
+static iptv_tune_t *iptv_tres;
+static int iptv_tnext, iptv_tdone, iptv_tgood;
+static volatile int iptv_tstop;
+static pthread_mutex_t iptv_tlock = PTHREAD_MUTEX_INITIALIZER;
+
+typedef struct { double deadline; } iptv_cb_t;
+
+static int iptv_tune_cb(void *o)
+{
+	return iptv_tstop || now_seconds() > ((iptv_cb_t *)o)->deadline;
+}
+
+// An attribute of #EXT-X-STREAM-INF (RESOLUTION=, BANDWIDTH=, CODECS="...").
+static void iptv_hls_attr(const char *line, const char *attr, char *dst, size_t len)
+{
+	dst[0] = 0;
+	size_t al = strlen(attr);
+	for (const char *p = strchr(line, ':'); p && *p; p++)
+	{
+		if ((p[-1] == ':' || p[-1] == ',') && !strncasecmp(p, attr, al) && p[al] == '=')
+		{
+			p += al + 1;
+			size_t n = *p == '"' ? strcspn(++p, "\"") : strcspn(p, ",");
+			snprintf(dst, len, "%.*s", (int)n, p);
+			return;
+		}
+		if (*p == '"') { p = strchr(p + 1, '"'); if (!p) return; }
+	}
+}
+
+// When url is an HLS master list, the address of the version the player
+// would choose (as pick_variant: the tallest up to maxh, the lowest when
+// all are taller, none that this player cannot decode) into dst; otherwise
+// dst = url. Only the start of the address is read.
+static void iptv_tune_variant(const iptv_ch_t *c, int maxh, iptv_cb_t *cb, char *dst, size_t dlen)
+{
+	snprintf(dst, dlen, "%s", c->url);
+	AVDictionary *o = NULL;
+	iptv_set_opts(&o, c->ua, c->ref);
+	av_dict_set(&o, "rw_timeout", "5000000", 0);
+	AVIOInterruptCB icb = { iptv_tune_cb, cb };
+	AVIOContext *pb = NULL;
+	int r = avio_open2(&pb, c->url, AVIO_FLAG_READ, &icb, &o);
+	av_dict_free(&o);
+	if (r < 0) return;
+	enum { MAX = 1 << 20 };
+	char *buf = (char *)malloc(MAX);
+	if (!buf) { avio_closep(&pb); return; }
+	// the first 16 bytes alone: a stream (not a list) is left at once
+	int len = avio_read(pb, (unsigned char *)buf, 16);
+	if (len < 10 || strncmp(buf + ((unsigned char)buf[0] == 0xEF ? 3 : 0), "#EXTM3U", 7)) len = 0; // BOM
+	while (len > 0 && len < MAX - 1)
+	{
+		int n = avio_read(pb, (unsigned char *)buf + len, MAX - 1 - len);
+		if (n <= 0) break;
+		len += n;
+	}
+	if (len < 0) len = 0;
+	// the address after the redirections: the versions are relative to it
+	uint8_t *loc = NULL;
+	av_opt_get(pb, "location", AV_OPT_SEARCH_CHILDREN, &loc);
+	char base[2048];
+	snprintf(base, sizeof(base), "%s", loc && *loc ? (const char *)loc : c->url);
+	av_free(loc);
+	avio_closep(&pb);
+	buf[len] = 0;
+	if (!strstr(buf, "#EXT-X-STREAM-INF")) { free(buf); return; }
+
+	int best_h = -1, low_h = -1;
+	long long best_bw = -1;
+	char best[2048] = "", low[2048] = "", inf[1024] = "";
+	for (char *p = buf, *nl; *p; p = nl)
+	{
+		nl = p + strcspn(p, "\r\n");
+		char save = *nl;
+		*nl = 0;
+		if (!strncmp(p, "#EXT-X-STREAM-INF", 17)) snprintf(inf, sizeof(inf), "%s", p);
+		else if (inf[0] && *p && *p != '#')
+		{
+			char res[32], bw[32], codecs[128];
+			iptv_hls_attr(inf, "RESOLUTION", res, sizeof(res));
+			iptv_hls_attr(inf, "BANDWIDTH", bw, sizeof(bw));
+			iptv_hls_attr(inf, "CODECS", codecs, sizeof(codecs));
+			inf[0] = 0;
+			int w = 0, h = 0;
+			sscanf(res, "%dx%d", &w, &h);
+			int other = strstr(codecs, "hvc1") || strstr(codecs, "hev1") || strstr(codecs, "av01") || strstr(codecs, "vp09");
+			if (h > 0 && !other)
+			{
+				long long b = atoll(bw);
+				char u[2048];
+				iptv_join(u, sizeof(u), base, p);
+				if (h <= maxh && (h > best_h || (h == best_h && b > best_bw))) { best_h = h; best_bw = b; snprintf(best, sizeof(best), "%s", u); }
+				if (low_h < 0 || h < low_h) { low_h = h; snprintf(low, sizeof(low), "%s", u); }
+			}
+		}
+		*nl = save;
+		while (*nl == '\r' || *nl == '\n') nl++;
+	}
+	free(buf);
+	// without RESOLUTION FFmpeg reads all the versions, as the player does
+	if (best[0]) snprintf(dst, dlen, "%s", best);
+	else if (low[0]) snprintf(dst, dlen, "%s", low);
+}
+
+static void iptv_tune_one(const iptv_ch_t *c, int maxh, iptv_tune_t *t)
+{
+	iptv_cb_t cb = { now_seconds() + IPTV_TUNE_SECS };
+	char url[2048];
+	iptv_tune_variant(c, maxh ? maxh : 100000, &cb, url, sizeof(url));
+	if (iptv_tstop) { snprintf(t->why, sizeof(t->why), "fermato"); return; }
+
+	AVFormatContext *fmt = avformat_alloc_context();
+	if (!fmt) return;
+	fmt->interrupt_callback.callback = iptv_tune_cb;
+	fmt->interrupt_callback.opaque = &cb;
+	AVDictionary *o = NULL;
+	iptv_set_opts(&o, c->ua, c->ref);
+	av_dict_set(&o, "rw_timeout", "5000000", 0);
+	av_dict_set(&o, "analyzeduration", "3000000", 0);
+	av_dict_set(&o, "probesize", "3000000", 0);
+	int r = avformat_open_input(&fmt, url, NULL, &o);
+	av_dict_free(&o);
+	if (r < 0)
+	{
+		snprintf(t->why, sizeof(t->why), "non si apre");
+		return; // fmt freed by avformat_open_input
+	}
+	if (avformat_find_stream_info(fmt, NULL) < 0)
+	{
+		snprintf(t->why, sizeof(t->why), "flusso non leggibile");
+		avformat_close_input(&fmt);
+		return;
+	}
+	// the picture the player would show (pick_variant)
+	int v = -1, low = -1, audio = 0, undecodable = 0;
+	for (unsigned i = 0; i < fmt->nb_streams; i++)
+	{
+		AVCodecParameters *p = fmt->streams[i]->codecpar;
+		if (p->codec_type == AVMEDIA_TYPE_AUDIO && avcodec_find_decoder(p->codec_id)) audio = 1;
+		if (p->codec_type != AVMEDIA_TYPE_VIDEO || (fmt->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) continue;
+		if (!avcodec_find_decoder(p->codec_id)) { undecodable = 1; continue; } // HEVC...: its size may be unknown
+		if (p->height <= 0) continue;
+		int h = p->height, mh = maxh ? maxh : 100000;
+		if (h <= mh && (v < 0 || h > fmt->streams[v]->codecpar->height)) v = (int)i;
+		if (low < 0 || h < fmt->streams[low]->codecpar->height) low = (int)i;
+	}
+	if (v < 0) v = low;
+	if (v < 0)
+	{
+		if (audio && !undecodable) { t->score = 1; snprintf(t->why, sizeof(t->why), "solo audio"); }
+		else snprintf(t->why, sizeof(t->why), undecodable ? "video non decodificabile" : "nessuna immagine");
+		avformat_close_input(&fmt);
+		return;
+	}
+	AVStream *st = fmt->streams[v];
+	AVCodecParameters *p = st->codecpar;
+	double fps = av_q2d(st->avg_frame_rate);
+	if (fps <= 0 || fps > 200) fps = av_q2d(st->r_frame_rate);
+	int inter = p->field_order != AV_FIELD_PROGRESSIVE && p->field_order != AV_FIELD_UNKNOWN;
+	int accel = p->codec_id == AV_CODEC_ID_H264 && !inter && p->width >= 1024 && p->width <= 2048 &&
+		p->height >= 400 && p->height <= 1088 && (p->format == AV_PIX_FMT_YUV420P || p->format < 0);
+	t->w = p->width;
+	t->h = p->height;
+	t->fps = fps;
+	if (fps <= 31)
+	{
+		if (accel) t->score = p->height <= 720 ? 6 : 5;
+		else if (p->width * p->height <= 720 * 576) t->score = 4;
+		else if (!inter && p->width * p->height <= 1280 * 720) t->score = 2;
+		else snprintf(t->why, sizeof(t->why), inter ? "interlacciato HD" : "troppo grande");
+	}
+	else if (accel && p->height <= 720) t->score = 3;
+	else snprintf(t->why, sizeof(t->why), "%.0f fps", fps);
+	avformat_close_input(&fmt);
+}
+
+static void *iptv_tune_thread(void *arg)
+{
+	int maxh = *(int *)arg;
+	for (;;)
+	{
+		pthread_mutex_lock(&iptv_tlock);
+		int i = iptv_tstop ? iptv_count : iptv_tnext++;
+		pthread_mutex_unlock(&iptv_tlock);
+		if (i >= iptv_count) return NULL;
+		iptv_tune_t t;
+		memset(&t, 0, sizeof(t));
+		iptv_tune_one(&iptv_ch[i], maxh, &t);
+		t.tried = !iptv_tstop || t.score; // stopped meanwhile: as not tried
+		pthread_mutex_lock(&iptv_tlock);
+		iptv_tres[i] = t;
+		iptv_tdone++;
+		if (t.score) iptv_tgood++;
+		pthread_mutex_unlock(&iptv_tlock);
+	}
+}
+
+// A channel's name for finding the same channel twice: lower case, without
+// what is between brackets, circled letters, "HD", "FHD", "SD", "UHD", "4K".
+static void iptv_same_key(const char *name, char *dst, size_t len)
+{
+	size_t n = 0;
+	int depth = 0;
+	for (const unsigned char *p = (const unsigned char *)name; *p && n + 2 < len; p++)
+	{
+		if (p[0] == 0xE2 && (p[1] == 0x92 || p[1] == 0x93) && p[2]) { p += 2; continue; } // circled letters
+		if (*p == '(' || *p == '[') { depth++; continue; }
+		if ((*p == ')' || *p == ']') && depth) { depth--; continue; }
+		if (depth) continue;
+		int ch = *p < 0x80 ? tolower(*p) : *p;
+		if (!isalnum(ch) && ch < 0x80) ch = ' ';
+		if (ch == ' ' && (!n || dst[n - 1] == ' ')) continue;
+		dst[n++] = (char)ch;
+	}
+	while (n && dst[n - 1] == ' ') n--;
+	dst[n] = 0;
+	if (!n) return; // nothing left: the caller makes it unique
+	static const char *const tail[] = { " hd", " fhd", " sd", " uhd", " 4k" };
+	for (unsigned k = 0; k < sizeof(tail) / sizeof(tail[0]); k++)
+	{
+		size_t tl = strlen(tail[k]);
+		if (n > tl && !strcmp(dst + n - tl, tail[k])) { n -= tl; dst[n] = 0; break; }
+	}
+}
+
+static char (*iptv_keys)[128];
+
+static int iptv_cmp_keys(const void *a, const void *b)
+{
+	int i = *(const int *)a, j = *(const int *)b;
+	int r = strcmp(iptv_keys[i], iptv_keys[j]);
+	return r ? r : i - j;
+}
+
+// Writes s to f with no line break or quote in it.
+static void iptv_put(FILE *f, const char *s)
+{
+	for (; *s; s++) fputc(*s == '\r' || *s == '\n' ? ' ' : *s == '"' ? '\'' : *s, f);
+}
+
+// How many channels are tried at a time: 3, or 1 when nearly all the
+// channels are on one server (paid lists often allow one stream at a
+// time); MC_IPTV_SCAN_THREADS=1..3 chooses.
+static int iptv_tune_threads(void)
+{
+	const char *e = getenv("MC_IPTV_SCAN_THREADS");
+	if (e && atoi(e) >= 1) return atoi(e) < IPTV_TUNE_THREADS ? atoi(e) : IPTV_TUNE_THREADS;
+	// the most common server (majority vote, then counted)
+	const char *cand = NULL;
+	size_t cl = 0;
+	int votes = 0, same = 0;
+	for (int pass = 0; pass < 2; pass++)
+		for (int i = 0; i < iptv_count; i++)
+		{
+			const char *h = strstr(iptv_ch[i].url, "://");
+			h = h ? h + 3 : iptv_ch[i].url;
+			size_t n = strcspn(h, "/?#");
+			int eq = cand && n == cl && !strncmp(cand, h, n);
+			if (pass) same += eq;
+			else if (!votes) { cand = h; cl = n; votes = 1; }
+			else votes += eq ? 1 : -1;
+		}
+	return iptv_count >= 4 && same * 10 >= iptv_count * 9 ? 1 : IPTV_TUNE_THREADS;
+}
+
+// Tunes the list loaded (iptv_ch), number li. Returns 1 to quit the application.
+static int iptv_tune(int li)
+{
+	char title[256];
+	snprintf(title, sizeof(title), "IPTV / %s", iptv_list_label[li]);
+	if (!iptv_count) { jf_message(title, TR("Nessun canale in questa lista")); return 0; }
+	iptv_tres = (iptv_tune_t *)calloc(iptv_count, sizeof(iptv_tune_t));
+	if (!iptv_tres) return 0;
+	jf_net_init();
+	int maxh = iptv_max_h();
+	iptv_tnext = iptv_tdone = iptv_tgood = 0;
+	iptv_tstop = 0;
+	printf("mediacenter: IPTV: sintonizzo %d canali di %s, %d alla volta\n", iptv_count, iptv_list_label[li], iptv_tune_threads());
+	double t0 = now_seconds();
+	pthread_t th[IPTV_TUNE_THREADS];
+	int nth = 0;
+	int want = iptv_tune_threads();
+	for (int k = 0; k < want; k++)
+		if (!pthread_create(&th[nth], NULL, iptv_tune_thread, &maxh)) nth++;
+	int quit = 0;
+	for (;;)
+	{
+		pthread_mutex_lock(&iptv_tlock);
+		int done = iptv_tdone, good = iptv_tgood;
+		pthread_mutex_unlock(&iptv_tlock);
+		if (done >= iptv_count || !nth) break;
+		char l1[128], l2[128];
+		snprintf(l1, sizeof(l1), TR("Provati %d di %d"), done, iptv_count);
+		snprintf(l2, sizeof(l2), TR("Compatibili: %d"), good);
+		const char *lines[] = { TR("Sintonizzo i canali..."), "", l1, l2, "", TR("B Ferma e salva") };
+		jf_screen(title, lines, 6);
+		int code = wait_key_for(0.5);
+		if (quit_requested) { quit = 1; iptv_tstop = 1; }
+		if (code == KEY_ESC || code == KEY_BACKSPACE || code == KEY_STOP) iptv_tstop = 1;
+		if (iptv_tstop)
+		{
+			const char *wait[] = { TR("Sintonizzo i canali..."), "", l1, l2 };
+			jf_screen(title, wait, 4);
+			break;
+		}
+	}
+	for (int k = 0; k < nth; k++) pthread_join(th[k], NULL);
+	int tried = 0;
+	for (int i = 0; i < iptv_count; i++) tried += iptv_tres[i].tried;
+
+	// the best of the channels with the same name, where the first of them
+	// is in the list (sorted by name, then by place in the list)
+	iptv_keys = (char (*)[128])malloc((size_t)iptv_count * 128);
+	int *order = (int *)malloc(iptv_count * sizeof(int));
+	int *rep = (int *)malloc(iptv_count * sizeof(int)); // the channel written at this place, -1 none
+	int kept = 0, untried = 0;
+	if (iptv_keys && order && rep)
+	{
+		for (int i = 0; i < iptv_count; i++)
+		{
+			iptv_same_key(iptv_ch[i].name, iptv_keys[i], 128);
+			if (!iptv_keys[i][0]) snprintf(iptv_keys[i], 128, "\001%d", i); // no name left: never the same as another
+			order[i] = i;
+			rep[i] = -1;
+			iptv_tune_t *t = &iptv_tres[i];
+			if (t->score) printf("mediacenter: IPTV: sintonia \"%s\": %dx%d %.0f fps, punti %d\n", iptv_ch[i].label, t->w, t->h, t->fps, t->score);
+			else if (t->tried) printf("mediacenter: IPTV: sintonia \"%s\": scartato (%s)\n", iptv_ch[i].label, t->why[0] ? t->why : "?");
+		}
+		qsort(order, iptv_count, sizeof(int), iptv_cmp_keys);
+		for (int a = 0; a < iptv_count;)
+		{
+			int b = a, best = -1;
+			while (b < iptv_count && !strcmp(iptv_keys[order[b]], iptv_keys[order[a]]))
+			{
+				int i = order[b++];
+				if (iptv_tres[i].score && (best < 0 || iptv_tres[i].score > iptv_tres[best].score)) best = i;
+			}
+			if (best >= 0) { rep[order[a]] = best; kept++; }
+			// stopped with B: the channels not tried stay as they are (all of
+			// them, where no channel of that name was found working)
+			else
+				for (int k = a; k < b; k++)
+					if (!iptv_tres[order[k]].tried) { rep[order[k]] = order[k]; untried++; }
+			a = b;
+		}
+	}
+
+	char base[200];
+	snprintf(base, sizeof(base), "%s", iptv_list_label[li]);
+	if (iptv_is_m3u(base)) *strrchr(base, '.') = 0;
+	for (char *q = base; *q; q++) if (*q == '/' || *q == '\\') *q = '-';
+	const char *suffix = " (sintonizzati)";
+	size_t bl = strlen(base), sl = strlen(suffix);
+	char path[512], tmp[520];
+	snprintf(path, sizeof(path), "%s/%s%s.m3u", IPTV_DIR, base, bl > sl && !strcmp(base + bl - sl, suffix) ? "" : suffix);
+	snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+	int saved = 0;
+	if (kept)
+	{
+		mkdir(IPTV_DIR, 0755);
+		FILE *f = fopen(tmp, "w");
+		if (f)
+		{
+			fprintf(f, "#EXTM3U\n");
+			for (int i = 0; i < iptv_count; i++)
+			{
+				if (rep[i] < 0) continue;
+				iptv_ch_t *c = &iptv_ch[rep[i]];
+				fprintf(f, "#EXTINF:-1");
+				if (c->group[0]) { fprintf(f, " group-title=\""); iptv_put(f, c->group); fprintf(f, "\""); }
+				fprintf(f, ",");
+				iptv_put(f, c->name);
+				fprintf(f, "\n");
+				if (c->ua) { fprintf(f, "#EXTVLCOPT:http-user-agent="); iptv_put(f, c->ua); fprintf(f, "\n"); }
+				if (c->ref) { fprintf(f, "#EXTVLCOPT:http-referrer="); iptv_put(f, c->ref); fprintf(f, "\n"); }
+				iptv_put(f, c->url);
+				fprintf(f, "\n");
+			}
+			saved = !fflush(f) && !fsync(fileno(f));
+			saved = !fclose(f) && saved;
+			if (saved) saved = !rename(tmp, path);
+			if (!saved) unlink(tmp);
+		}
+		if (!saved) printf("mediacenter: IPTV: %s non scritto (%s)\n", path, strerror(errno));
+	}
+	printf("mediacenter: IPTV: sintonia finita in %.0f s: provati %d di %d, compatibili %d, tenuti %d (senza doppioni), non provati tenuti %d%s%s\n",
+		now_seconds() - t0, tried, iptv_count, iptv_tgood, kept, untried, saved ? ", salvati in " : "", saved ? path : "");
+	free(iptv_keys);
+	iptv_keys = NULL;
+	free(order);
+	free(rep);
+	free(iptv_tres);
+	iptv_tres = NULL;
+	if (quit) return 1;
+
+	char l1[128], l2[128], name[300];
+	snprintf(l1, sizeof(l1), TR("Canali compatibili: %d su %d"), kept, tried);
+	snprintf(l2, sizeof(l2), TR("Non provati (tenuti): %d"), untried);
+	jf_ascii(name, sizeof(name), strrchr(path, '/') + 1);
+	const char *ok[] = { l1, untried ? l2 : "", "", TR("Salvata come:"), name };
+	const char *none[] = { l1, "", TR("Nessun canale funziona") };
+	const char *fail[] = { l1, "", TR("Lista non salvata") };
+	if (saved) jf_screen(title, ok, 5);
+	else if (!kept) jf_screen(title, none, 3);
+	else jf_screen(title, fail, 3);
+	wait_key_for(30.0);
+	return quit_requested;
+}
+
 // --- Lists -------------------------------------------------------------------------
 
 // The groups of the list loaded, in the order they first appear.
@@ -632,35 +1079,45 @@ static void iptv_make_groups(void)
 	}
 }
 
-// The channels of a group (NULL: all, "": those without a group). Returns 1
-// to quit the application.
-static int iptv_channels(const char *group, const char *title)
+// The channels of a group (NULL: all, "": those without a group); with
+// tune_li >= 0 (a list without groups) "Sintonizza canali" comes first.
+// Returns 1 to quit the application.
+static int iptv_channels(const char *group, const char *title, int tune_li)
 {
 	static int ids[IPTV_MAX_CH];
-	static const char *labels[IPTV_MAX_CH];
-	int n = 0;
+	static const char *labels[IPTV_MAX_CH + 1];
+	int off = tune_li >= 0, n = 0;
+	if (off) labels[0] = TR("Sintonizza canali");
 	for (int i = 0; i < iptv_count; i++)
 		if (!group || !strcmp(iptv_ch[i].group, group))
 		{
 			ids[n] = i;
-			labels[n] = iptv_ch[i].label;
+			labels[off + n] = iptv_ch[i].label;
 			n++;
 		}
-	int sel = 0;
+	int total = off + n, sel = 0;
 	for (;;)
 	{
-		if (sel >= n) sel = n ? n - 1 : 0;
-		draw_browser(title, labels, NULL, n, sel, TR("Nessun canale in questa lista"));
+		if (sel >= total) sel = total ? total - 1 : 0;
+		draw_browser(title, labels, NULL, total, sel, TR("Nessun canale in questa lista"));
 		int top, row_h, page;
 		browser_layout(&top, &row_h, &page);
 		int code = wait_key();
 		if (!code || quit_requested) return 1;
-		code = menu_nav(code, &sel, n, page > 1 ? page : 1);
+		code = menu_nav(code, &sel, total, page > 1 ? page : 1);
 		if (!code) continue;
 		if (code == KEY_TAB) return 1;
 		if (code == KEY_ESC || code == KEY_BACKSPACE) return 0;
-		if ((code != KEY_ENTER && code != KEY_PLAY && code != KEY_SPACE) || !n) continue;
-		if (iptv_play(ids, n, &sel, title) == END_QUIT) return 1;
+		if ((code != KEY_ENTER && code != KEY_PLAY && code != KEY_SPACE) || !total) continue;
+		if (off && sel == 0)
+		{
+			if (iptv_tune(tune_li)) return 1;
+			continue;
+		}
+		int pos = sel - off;
+		int r = iptv_play(ids, n, &pos, title);
+		sel = pos + off;
+		if (r == END_QUIT) return 1;
 	}
 }
 
@@ -678,11 +1135,13 @@ static int iptv_list(int li)
 		return 0;
 	}
 	iptv_make_groups();
-	if (iptv_ngroups <= 1) return iptv_channels(NULL, title);
+	if (iptv_ngroups <= 1) return iptv_channels(NULL, title, li);
 
-	static const char *labels[IPTV_MAX_GROUPS + 2];
-	static int dirs[IPTV_MAX_GROUPS + 2];
+	static const char *labels[IPTV_MAX_GROUPS + 3];
+	static int dirs[IPTV_MAX_GROUPS + 3];
 	int n = 0;
+	labels[n] = TR("Sintonizza canali");
+	dirs[n++] = 0;
 	labels[n] = TR("Tutti i canali");
 	dirs[n++] = 1;
 	for (int k = 0; k < iptv_ngroups; k++)
@@ -708,10 +1167,15 @@ static int iptv_list(int li)
 		if (code == KEY_TAB) return 1;
 		if (code == KEY_ESC || code == KEY_BACKSPACE) return 0;
 		if (code != KEY_ENTER && code != KEY_PLAY && code != KEY_SPACE) continue;
+		if (sel == 0)
+		{
+			if (iptv_tune(li)) return 1;
+			continue;
+		}
 		char sub[460];
 		snprintf(sub, sizeof(sub), "%.200s / %.200s", title, labels[sel]);
-		const char *g = sel == 0 ? NULL : sel <= iptv_ngroups ? iptv_groups[sel - 1] : "";
-		if (iptv_channels(g, sub)) return 1;
+		const char *g = sel == 1 ? NULL : sel - 1 <= iptv_ngroups ? iptv_groups[sel - 2] : "";
+		if (iptv_channels(g, sub, -1)) return 1;
 	}
 }
 
@@ -733,14 +1197,17 @@ static int iptv_browse(void)
 	}
 	static const char *labels[IPTV_MAX_LISTS];
 	static int dirs[IPTV_MAX_LISTS];
-	for (int i = 0; i < iptv_lists; i++)
-	{
-		labels[i] = iptv_list_label[i];
-		dirs[i] = 1;
-	}
 	int sel = 0;
 	for (;;)
 	{
+		// read again each time: a list tuned meanwhile is there too
+		iptv_find_lists();
+		for (int i = 0; i < iptv_lists; i++)
+		{
+			labels[i] = iptv_list_label[i];
+			dirs[i] = 1;
+		}
+		if (sel >= iptv_lists) sel = iptv_lists ? iptv_lists - 1 : 0;
 		draw_browser("IPTV", labels, dirs, iptv_lists, sel, NULL);
 		int code = wait_key();
 		if (!code || quit_requested) { iptv_free(); return 1; }
