@@ -11,7 +11,7 @@ new file mode 100644
 index 0000000..b2f031c
 --- /dev/null
 +++ b/libavcodec/h264_mcacc.c
-@@ -0,0 +1,317 @@
+@@ -0,0 +1,320 @@
 +/* MiSTer MediaCenter FPGA accelerator (included by h264_slice.c).
 + *
 + * When the player sets mc_acc_hooks (and gives its own decoder context as
@@ -85,7 +85,10 @@ index 0000000..b2f031c
 +        return;
 +    if (h->picture_structure != PICT_FRAME || FRAME_MBAFF(h) || h->pixel_shift ||
 +        h->ps.sps->chroma_format_idc != 1 || h->ps.sps->transform_bypass) {
-+        mc_acc_hooks->fail(mc_acc_hooks->opaque, "interlaced, 4:2:2/4:4:4, more than 8 bits or lossless");
++        mc_acc_hooks->fail(mc_acc_hooks->opaque,
++            h->picture_structure != PICT_FRAME ? "interlaced, field pictures (PAFF)" :
++            FRAME_MBAFF(h) ? "interlaced, MBAFF" :
++            "4:2:2/4:4:4, more than 8 bits or lossless");
 +        return;
 +    }
 +    h->mcacc = mc_acc_hooks->begin(mc_acc_hooks->opaque, h->cur_pic_ptr->f, h->mb_width, h->mb_height);
