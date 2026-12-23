@@ -568,6 +568,7 @@ static int iptv_play(const int *ids, int n, int *pos, const char *title)
 			return END_DONE;
 		}
 		int live = mc.duration <= 0;
+		if (live) nr_start(); // the network read ahead in its own thread
 		iptv_ascii(mc.title, sizeof(mc.title), c->name);
 		snprintf(lab, sizeof(lab), "%s", c->label);
 		for (char *q = lab; *q; q++) if (*q == '/') *q = '-';

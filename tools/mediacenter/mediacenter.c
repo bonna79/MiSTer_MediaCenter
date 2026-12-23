@@ -463,8 +463,18 @@ static void sub_open(const char *path, char *keep);
 static void sub_packet(const AVPacket *pkt);
 static void sub_free(void);
 
+// IPTV: the network read in a thread of its own (nr_*, before decode_step)
+static volatile int nr_stopping;
+static void nr_stop(void);
+static int media_interrupt(void *o)
+{
+	(void)o;
+	return nr_stopping;
+}
+
 static void media_close(void)
 {
+	nr_stop();
 	sub_free();
 	if (yuv_last) av_frame_unref(yuv_last);
 	vq_clear();
@@ -528,10 +538,12 @@ static int media_open(const char *path)
 	acc_file_off = 0;
 	acc_by_layout = 0;
 	acc_layout_ok = 0;
-	if (media_io)
+	if (media_io || media_max_h > 0)
 	{
 		mc.fmt = avformat_alloc_context();
-		if (mc.fmt) mc.fmt->pb = media_io;
+		if (mc.fmt && media_io) mc.fmt->pb = media_io;
+		// IPTV: a read waiting for the network ends when the channel is left
+		if (mc.fmt && media_max_h > 0) mc.fmt->interrupt_callback.callback = media_interrupt;
 	}
 	AVDictionary *opts = NULL;
 	if (media_opts) av_dict_copy(&opts, media_opts, 0);
@@ -1042,6 +1054,16 @@ static void *video_thread(void *arg)
 		// Light mode at half the lines (1080p) has no time to spare: skip
 		// them sooner, before decoding pictures that would be dropped late.
 		if (lag > (half_lines ? 0.1 : 0.3) && skip < AVDISCARD_NONREF) skip = AVDISCARD_NONREF;
+		// IPTV above 31 fps, reference pictures only: with two B pictures
+		// after each P (the Mediaset channels) that is a third of 50, 16 a
+		// second. In time, the pictures on even places (pts * fps) are
+		// decoded too: about 25 a second, evened out by queue_video_at.
+		else if (skip == AVDISCARD_NONREF && lag <= (half_lines ? 0.1 : 0.3) && media_max_h > 0 && pkt && pkt->pts != AV_NOPTS_VALUE)
+		{
+			const AVStream *vs = mc.fmt->streams[mc.vstream];
+			double fps = av_q2d(vs->avg_frame_rate);
+			if (fps > 31 && !(llrint(ts_seconds(pkt->pts, vs->time_base) * fps) & 1)) skip = AVDISCARD_DEFAULT;
+		}
 		// The decoder hands a key picture over only after decoding the
 		// pictures that follow it: after sending one, decode those again.
 		if (vt.key_sent && vt.frames != vt.key_frames) vt.key_sent = 0;
@@ -1080,7 +1102,7 @@ static void *video_thread(void *arg)
 			pthread_mutex_unlock(&vt.lock);
 			av_frame_unref(frame);
 		}
-		if (pkt) dec_diag_add(dec_t0, now_seconds(), skip != skip_base, pkt->size);
+		if (pkt) dec_diag_add(dec_t0, now_seconds(), skip > skip_base, pkt->size);
 
 		pthread_mutex_lock(&vt.lock);
 		if (!pkt) vt.drained = 1;
@@ -1159,6 +1181,163 @@ static void vt_end(void)
 	vt.on = 0;
 }
 
+// IPTV: the network is read in a thread of its own, ahead of the playback.
+// av_read_frame waits whenever the next part of a live channel has not
+// arrived yet (and while a new segment is opened); in the main loop that
+// wait held up the drawing too, and pictures were shown late (a jolt).
+// The thread reads up to NR_AHEAD seconds past the playback (and at most
+// NR_MAX packets or NR_BYTES); the main loop only takes what is there.
+#define NR_AHEAD 3.0
+#define NR_MAX 3000
+#define NR_BYTES (16 << 20)
+
+static struct
+{
+	pthread_t thread;
+	pthread_mutex_t lock;     // the queue
+	pthread_cond_t cond;
+	int on, run, end, err;
+	AVPacket *q[NR_MAX];
+	int head, count;
+	size_t bytes;
+	int was_empty;
+	double ahead;             // time of the newest packet queued (NAN: none)
+	// diagnosis
+	int reads, slow, empty;
+	double worst, wait_sum;
+} nr = { .lock = PTHREAD_MUTEX_INITIALIZER, .cond = PTHREAD_COND_INITIALIZER };
+
+static void *nr_thread(void *arg)
+{
+	(void)arg;
+	AVPacket *p = av_packet_alloc();
+	pthread_mutex_lock(&nr.lock);
+	if (!p) { nr.end = 1; nr.err = AVERROR(ENOMEM); }
+	while (nr.run && p)
+	{
+		if (nr.end || nr.count >= NR_MAX || nr.bytes >= NR_BYTES)
+		{
+			pthread_cond_wait(&nr.cond, &nr.lock); // until a packet is taken
+			continue;
+		}
+		if (nr.count && !isnan(nr.ahead) && nr.ahead > mc.clock + NR_AHEAD)
+		{
+			// far enough ahead (an empty queue is always filled, whatever
+			// the times say): looked at again as the clock goes on
+			struct timespec ts;
+			clock_gettime(CLOCK_REALTIME, &ts);
+			ts.tv_nsec += 100000000;
+			if (ts.tv_nsec >= 1000000000) { ts.tv_sec++; ts.tv_nsec -= 1000000000; }
+			pthread_cond_timedwait(&nr.cond, &nr.lock, &ts);
+			continue;
+		}
+		pthread_mutex_unlock(&nr.lock);
+		double t0 = now_seconds();
+		int r = av_read_frame(mc.fmt, p);
+		double dt = now_seconds() - t0;
+		pthread_mutex_lock(&nr.lock);
+		nr.reads++;
+		nr.wait_sum += dt;
+		if (dt > 0.02) nr.slow++;
+		if (dt > nr.worst) nr.worst = dt;
+		if (r < 0)
+		{
+			nr.end = 1;
+			nr.err = r;
+			continue;
+		}
+		AVPacket *c = av_packet_alloc();
+		if (!c) { av_packet_unref(p); continue; }
+		int64_t ts = p->dts != AV_NOPTS_VALUE ? p->dts : p->pts;
+		if (ts != AV_NOPTS_VALUE) nr.ahead = ts_seconds(ts, mc.fmt->streams[p->stream_index]->time_base) - mc.start;
+		av_packet_move_ref(c, p);
+		nr.q[(nr.head + nr.count) % NR_MAX] = c;
+		nr.count++;
+		nr.bytes += c->size;
+	}
+	pthread_mutex_unlock(&nr.lock);
+	av_packet_free(&p);
+	return NULL;
+}
+
+// The queued packets are dropped (lock held).
+static void nr_flush_locked(void)
+{
+	while (nr.count)
+	{
+		av_packet_free(&nr.q[nr.head]);
+		nr.head = (nr.head + 1) % NR_MAX;
+		nr.count--;
+	}
+	nr.head = 0;
+	nr.bytes = 0;
+	nr.ahead = NAN;
+	nr.end = 0;
+	nr.err = 0;
+}
+
+static void nr_start(void)
+{
+	if (nr.on || !mc.fmt) return;
+	nr_stopping = 0;
+	nr.run = 1;
+	nr.was_empty = 0;
+	nr.reads = nr.slow = nr.empty = 0;
+	nr.worst = nr.wait_sum = 0;
+	pthread_mutex_lock(&nr.lock);
+	nr_flush_locked();
+	pthread_mutex_unlock(&nr.lock);
+	if (pthread_create(&nr.thread, NULL, nr_thread, NULL) == 0) nr.on = 1;
+	else nr.run = 0;
+}
+
+static void nr_stop(void)
+{
+	if (!nr.on) return;
+	nr_stopping = 1; // a read waiting for the network gives up
+	pthread_mutex_lock(&nr.lock);
+	nr.run = 0;
+	pthread_cond_broadcast(&nr.cond);
+	pthread_mutex_unlock(&nr.lock);
+	pthread_join(nr.thread, NULL);
+	nr.on = 0;
+	pthread_mutex_lock(&nr.lock);
+	nr_flush_locked();
+	pthread_mutex_unlock(&nr.lock);
+	nr_stopping = 0;
+	if (dd.on && nr.reads)
+		printf("mediacenter: diag rete: %d letture, attesa media %.1f ms, %d oltre 20 ms, peggiore %.0f ms; buffer vuoto %d volte\n",
+			nr.reads, 1000 * nr.wait_sum / nr.reads, nr.slow, 1000 * nr.worst, nr.empty);
+}
+
+// The next packet read by the thread: 1, 0 none yet, < 0 the end (error).
+static int nr_pop(AVPacket *pkt)
+{
+	int r;
+	pthread_mutex_lock(&nr.lock);
+	if (nr.count)
+	{
+		AVPacket *c = nr.q[nr.head];
+		nr.head = (nr.head + 1) % NR_MAX;
+		nr.count--;
+		nr.bytes -= c->size;
+		av_packet_move_ref(pkt, c);
+		av_packet_free(&c);
+		nr.was_empty = 0;
+		pthread_cond_broadcast(&nr.cond);
+		r = 1;
+	}
+	else if (nr.end) r = nr.err;
+	else
+	{
+		if (!nr.was_empty) nr.empty++;
+		nr.was_empty = 1;
+		r = 0;
+	}
+	pthread_mutex_unlock(&nr.lock);
+	return r;
+}
+
 // Reads and decodes one packet. Returns 0 at the end of the file.
 static int decode_step(void)
 {
@@ -1174,7 +1353,13 @@ static int decode_step(void)
 		return 0;
 	}
 
-	int r = av_read_frame(mc.fmt, mc.pkt);
+	int r;
+	if (nr.on)
+	{
+		r = nr_pop(mc.pkt);
+		if (r == 0) return 0; // nothing has arrived yet: the main loop goes on
+	}
+	else r = av_read_frame(mc.fmt, mc.pkt);
 	if (r < 0)
 	{
 		if (media_max_h > 0) printf("mediacenter: IPTV: lettura finita (%s)\n", av_err2str(r));
@@ -2559,7 +2744,10 @@ static void media_seek(double t)
 	if (mc.duration > 0 && t > mc.duration - 0.5) t = mc.duration - 0.5;
 	if (t < 0) t = 0;
 	int64_t target = (int64_t)((t + mc.start) * AV_TIME_BASE);
-	avformat_seek_file(mc.fmt, -1, INT64_MIN, target, target, AVSEEK_FLAG_BACKWARD);
+	// a live IPTV channel (read by nr_thread) cannot be sought: what is
+	// read ahead goes on from where it is (an audio track change, the
+	// accelerator turning off or on)
+	if (!nr.on) avformat_seek_file(mc.fmt, -1, INT64_MIN, target, target, AVSEEK_FLAG_BACKWARD);
 	if (vt.on) vt_stop_and_lock();
 	if (mc.vdec) avcodec_flush_buffers(mc.vdec);
 	if (mc.adec) avcodec_flush_buffers(mc.adec);
