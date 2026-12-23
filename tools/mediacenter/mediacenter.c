@@ -5573,6 +5573,9 @@ static void mc_av_log(void *ptr, int level, const char *fmt, va_list vl)
 		const AVClass *c = *(AVClass **)ptr;
 		const char *n = c->item_name ? c->item_name(ptr) : "";
 		if (!n || (strcmp(n, "hls") && strcmp(n, "http") && strcmp(n, "https") && strcmp(n, "tls") && strcmp(n, "tcp"))) return;
+		// one line for every packet of some channels (a decoding time after
+		// the showing time), harmless: it filled the log
+		if (!strncmp(fmt, "Invalid timestamps", 18)) return;
 	}
 	av_log_default_callback(ptr, level, fmt, vl);
 }
