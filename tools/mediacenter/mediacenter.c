@@ -807,6 +807,18 @@ static void queue_video_at(AVFrame *f, double pts, double frame_time)
 	mc.last_vpts = pts;
 	zcp_mark(f);
 	if (mc.vq_count >= MC_VQ_MAX) return;
+	// IPTV above 31 pictures per second (50 fps channels): every other
+	// picture is shown, a steady 25 per second. Showing what the drawing
+	// had time for left out pictures unevenly, and the motion jerked.
+	// Pictures already 1/25 s apart (only the reference ones decoded) all
+	// stay; after a jump back (a seek) the count starts again.
+	static double half_last = NAN;
+	if (media_max_h > 0 && frame_time > 0 && frame_time < 1.0 / 31)
+	{
+		if (!isnan(half_last) && pts > half_last - 0.001 && pts < half_last + frame_time * 1.5) return;
+		half_last = pts;
+	}
+	else half_last = NAN;
 	AVFrame *copy = av_frame_clone(f);
 	if (!copy) return;
 	mc.vq[mc.vq_count].frame = copy;
@@ -1165,6 +1177,7 @@ static int decode_step(void)
 	int r = av_read_frame(mc.fmt, mc.pkt);
 	if (r < 0)
 	{
+		if (media_max_h > 0) printf("mediacenter: IPTV: lettura finita (%s)\n", av_err2str(r));
 		mc.eof = 1;
 		return 1;
 	}
@@ -5549,6 +5562,21 @@ static void log_main_info(void)
 	else fprintf(stderr, "mediacenter: Main: nessun registro del menu (Main non di MiSTer MediaCenter?)\n");
 }
 
+// FFmpeg's messages: the errors, and while an IPTV channel plays also the
+// warnings of the HLS and network parts (a playlist not reloaded, a segment
+// refused), which tell why a live channel stops by itself.
+static void mc_av_log(void *ptr, int level, const char *fmt, va_list vl)
+{
+	if (level > AV_LOG_ERROR)
+	{
+		if (level > AV_LOG_WARNING || media_max_h <= 0 || !ptr || !*(AVClass **)ptr) return;
+		const AVClass *c = *(AVClass **)ptr;
+		const char *n = c->item_name ? c->item_name(ptr) : "";
+		if (!n || (strcmp(n, "hls") && strcmp(n, "http") && strcmp(n, "https") && strcmp(n, "tls") && strcmp(n, "tcp"))) return;
+	}
+	av_log_default_callback(ptr, level, fmt, vl);
+}
+
 int main(int argc, char *argv[])
 {
 	// Both ARM cores. Started from the Scripts menu the player inherited the
@@ -5572,7 +5600,8 @@ int main(int argc, char *argv[])
 	signal(SIGHUP, on_signal);
 	signal(SIGPIPE, SIG_IGN);
 	setvbuf(stdout, NULL, _IOLBF, 0);
-	av_log_set_level(AV_LOG_ERROR);
+	av_log_set_level(AV_LOG_WARNING);
+	av_log_set_callback(mc_av_log);
 	mc.vstream = mc.astream = -1;
 
 	const char *arg = argc > 1 ? argv[1] : NULL;
