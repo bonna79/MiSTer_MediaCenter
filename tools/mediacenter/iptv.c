@@ -305,6 +305,51 @@ static void iptv_pipe_headers(char *line, char *ua, size_t ulen, char *ref, size
 	}
 }
 
+// Channel names: the circled letters some lists put in them (Free-TV: G in a
+// circle only from Italy, S not HD, Y YouTube) are not in the menu font; they
+// are written as "(G)", "(S)", "(Y)"... before jf_ascii.
+static void iptv_ascii(char *dst, size_t len, const char *s)
+{
+	char tmp[1024];
+	size_t n = 0;
+	const unsigned char *p = (const unsigned char *)s;
+	while (*p && n + 4 < sizeof(tmp))
+	{
+		// U+24B6..U+24CF (A..Z) and U+24D0..U+24E9 (a..z): E2 92 B6 .. E2 93 A9
+		if (p[0] == 0xE2 && (p[1] == 0x92 || p[1] == 0x93) && (p[2] & 0xC0) == 0x80)
+		{
+			int u = 0x2000 | (p[1] & 0x3F) << 6 | (p[2] & 0x3F);
+			if (u >= 0x24B6 && u <= 0x24E9)
+			{
+				tmp[n++] = '(';
+				tmp[n++] = 'A' + (u - 0x24B6) % 26;
+				tmp[n++] = ')';
+				p += 3;
+				continue;
+			}
+		}
+		tmp[n++] = (char)*p++;
+	}
+	tmp[n] = 0;
+	jf_ascii(dst, len, tmp);
+}
+
+// YouTube and Twitch addresses are web pages, not streams: not playable here
+static int iptv_web_page(const char *url)
+{
+	const char *h = strstr(url, "://");
+	if (!h) return 0;
+	h += 3;
+	size_t l = strcspn(h, "/:?#");
+	static const char *const hosts[] = { "youtube.com", "youtu.be", "twitch.tv" };
+	for (unsigned i = 0; i < sizeof(hosts) / sizeof(hosts[0]); i++)
+	{
+		size_t k = strlen(hosts[i]);
+		if (l >= k && !strncasecmp(h + l - k, hosts[i], k) && (l == k || h[l - k - 1] == '.')) return 1;
+	}
+	return 0;
+}
+
 // Reads a list into iptv_ch; returns the number of channels, -1 if the list
 // could not be read.
 static int iptv_load(const char *src)
@@ -335,7 +380,7 @@ static int iptv_load(const char *src)
 	}
 
 	char name[512] = "", group[256] = "", extgrp[256] = "", ua[256] = "", ref[512] = "";
-	int have_inf = 0, skipped = 0;
+	int have_inf = 0, skipped = 0, web = 0;
 	char *p = text;
 	if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3; // BOM
 	while (*p)
@@ -376,6 +421,7 @@ static int iptv_load(const char *src)
 			// rtmp://, udp://, rtsp://...: not read by this player
 			skipped++;
 		}
+		else if (iptv_web_page(url)) web++;
 		else if (iptv_count < IPTV_MAX_CH)
 		{
 			iptv_ch_t *c = &iptv_ch[iptv_count];
@@ -390,7 +436,7 @@ static int iptv_load(const char *src)
 				snprintf(name, sizeof(name), "%s", slash && slash[1] ? slash + 1 : tmp);
 			}
 			char lab[512];
-			jf_ascii(lab, sizeof(lab), name);
+			iptv_ascii(lab, sizeof(lab), name);
 			c->name = strdup(name);
 			c->label = strdup(lab);
 			c->url = strdup(url);
@@ -410,6 +456,7 @@ static int iptv_load(const char *src)
 	free(text);
 	printf("mediacenter: IPTV: %d canali%s", iptv_count, iptv_count >= IPTV_MAX_CH ? " (lista tagliata)" : "");
 	if (skipped) printf(", %d non http/https saltati", skipped);
+	if (web) printf(", %d YouTube/Twitch saltati", web);
 	printf("\n");
 	return iptv_count;
 }
@@ -512,7 +559,7 @@ static int iptv_play(const int *ids, int n, int *pos, const char *title)
 			return END_DONE;
 		}
 		int live = mc.duration <= 0;
-		jf_ascii(mc.title, sizeof(mc.title), c->name);
+		iptv_ascii(mc.title, sizeof(mc.title), c->name);
 		snprintf(lab, sizeof(lab), "%s", c->label);
 		for (char *q = lab; *q; q++) if (*q == '/') *q = '-';
 		char apath[300];
