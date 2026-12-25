@@ -3573,6 +3573,9 @@ static void browser_layout(int *top, int *row_h, int *rows)
 	if (*rows < 1) *rows = 1;
 }
 
+// the keys of a list with keys of its own (IPTV: Y Preferito), or NULL
+static const char *browser_help, *browser_help_short;
+
 static void draw_browser(const char *title, const char *const *labels, const int *dirs, int count, int sel, const char *message)
 {
 	menu_begin();
@@ -3610,8 +3613,8 @@ static void draw_browser(const char *title, const char *const *labels, const int
 	}
 
 	// the keys: centred, as large as the list and bold
-	const char *help = TR("A Apri  B Indietro  \x10\x11 Pagina  X Esci");
-	if (text_w(help, sx) > mw) help = TR("A Apri  B Indietro  X Esci");
+	const char *help = browser_help ? TR(browser_help) : TR("A Apri  B Indietro  \x10\x11 Pagina  X Esci");
+	if (text_w(help, sx) > mw) help = browser_help_short ? TR(browser_help_short) : TR("A Apri  B Indietro  X Esci");
 	text_centre(fb_h - 14 * sy, sx, sy, 1, help, fb_rgb(230, 230, 230));
 	menu_end();
 }

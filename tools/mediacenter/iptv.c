@@ -30,6 +30,8 @@
 #define IPTV_MAX_CH 20000
 #define IPTV_MAX_TEXT (16 << 20) // the largest list read
 #define IPTV_UA "VLC/3.0.20 LibVLC/3.0.20"
+#define IPTV_FAV_FILE "/media/fat/linux/mediacenter_iptv_preferiti.m3u"
+#define IPTV_FAV_MAX 999
 
 typedef struct
 {
@@ -118,6 +120,7 @@ static int iptv_enabled(void)
 	const char *e = getenv("MC_IPTV");
 	if (e && !strcmp(e, "0")) return 0;
 	if (e && *e) return 1;
+	if (!access(IPTV_FAV_FILE, F_OK)) return 1; // the favourites, also with no list left
 	DIR *d = opendir(IPTV_DIR);
 	if (!d) return 0;
 	int found = 0;
@@ -1250,43 +1253,274 @@ static void iptv_make_groups(void)
 // The channels of a group (NULL: all, "": those without a group); with
 // tune_li >= 0 (a list without groups) "Sintonizza canali" comes first.
 // Returns 1 to quit the application.
-static int iptv_channels(const char *group, const char *title, int tune_li)
+// Favourites: channels of any list, kept in their own M3U file and shown
+// as "Preferiti", the first entry of the lists. Y in a list of channels adds
+// or takes away the channel on the cursor (the same address).
+typedef struct
+{
+	char *name, *url, *ua, *ref;
+	unsigned hash; // of url, to find it quickly
+} iptv_fav_t;
+static iptv_fav_t iptv_fav[IPTV_FAV_MAX];
+static int iptv_nfav, iptv_fav_read;
+
+static unsigned fav_hash(const char *s)
+{
+	unsigned h = 2166136261u;
+	for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619u;
+	return h;
+}
+
+static void fav_free(iptv_fav_t *v)
+{
+	free(v->name); free(v->url); free(v->ua); free(v->ref);
+	memset(v, 0, sizeof(*v));
+}
+
+static int fav_find(const char *url);
+
+static void fav_load(void)
+{
+	if (iptv_fav_read) return;
+	iptv_fav_read = 1;
+	FILE *f = fopen(IPTV_FAV_FILE, "r");
+	if (!f) return;
+	char buf[4096], *name = NULL, *ua = NULL, *ref = NULL;
+	while (fgets(buf, sizeof(buf), f))
+	{
+		char *line = buf;
+		if ((unsigned char)line[0] == 0xEF && (unsigned char)line[1] == 0xBB && (unsigned char)line[2] == 0xBF) line += 3; // BOM
+		size_t l = strlen(line);
+		while (l && (line[l - 1] == '\n' || line[l - 1] == '\r')) line[--l] = 0;
+		// spaces at the end only off the # lines: an address is kept as
+		// written (fav_save writes it as the list gave it)
+		if (line[0] == '#') while (l && (line[l - 1] == ' ' || line[l - 1] == '\t')) line[--l] = 0;
+		if (!strncasecmp(line, "#EXTINF:", 8))
+		{
+			free(name);
+			name = strdup(iptv_extinf_name(line));
+		}
+		else if (!strncasecmp(line, "#EXTVLCOPT:http-user-agent=", 27)) { free(ua); ua = strdup(line + 27); }
+		else if (!strncasecmp(line, "#EXTVLCOPT:http-referrer=", 25)) { free(ref); ref = strdup(line + 25); }
+		else if (!strncasecmp(line, "#EXTVLCOPT:http-referer=", 24)) { free(ref); ref = strdup(line + 24); }
+		else if (line[0] && line[0] != '#' && fav_find(line) >= 0)
+		{
+			// the same address twice (a file edited by hand): once
+			free(name); free(ua); free(ref);
+			name = ua = ref = NULL;
+		}
+		else if (line[0] && line[0] != '#' && iptv_nfav < IPTV_FAV_MAX)
+		{
+			iptv_fav_t *v = &iptv_fav[iptv_nfav];
+			v->name = name && *name ? name : strdup(line);
+			if (v->name != name) free(name);
+			v->url = strdup(line);
+			v->ua = ua;
+			v->ref = ref;
+			name = ua = ref = NULL;
+			if (v->name && v->url)
+			{
+				v->hash = fav_hash(v->url);
+				iptv_nfav++;
+			}
+			else fav_free(v);
+		}
+	}
+	free(name);
+	free(ua);
+	free(ref);
+	fclose(f);
+	printf("mediacenter: IPTV: %d preferiti\n", iptv_nfav);
+}
+
+// Writes s to f with no line break in it (an address kept as it is).
+static void fav_put(FILE *f, const char *s)
+{
+	for (; *s; s++) fputc(*s == '\r' || *s == '\n' ? ' ' : *s, f);
+}
+
+// Returns 0 if the file could not be written.
+static int fav_save(void)
+{
+	// no favourites left: no file (the IPTV source then goes away with the
+	// last list)
+	if (!iptv_nfav)
+	{
+		if (!unlink(IPTV_FAV_FILE) || errno == ENOENT) return 1;
+		printf("mediacenter: IPTV: preferiti non salvati (%s)\n", strerror(errno));
+		return 0;
+	}
+	const char *tmp = IPTV_FAV_FILE ".tmp";
+	FILE *f = fopen(tmp, "w");
+	if (!f) { printf("mediacenter: IPTV: preferiti non salvati (%s)\n", strerror(errno)); return 0; }
+	fprintf(f, "#EXTM3U\n");
+	for (int i = 0; i < iptv_nfav; i++)
+	{
+		iptv_fav_t *v = &iptv_fav[i];
+		fprintf(f, "#EXTINF:-1,");
+		iptv_put(f, v->name);
+		fprintf(f, "\n");
+		if (v->ua) { fprintf(f, "#EXTVLCOPT:http-user-agent="); fav_put(f, v->ua); fprintf(f, "\n"); }
+		if (v->ref) { fprintf(f, "#EXTVLCOPT:http-referrer="); fav_put(f, v->ref); fprintf(f, "\n"); }
+		fav_put(f, v->url);
+		fprintf(f, "\n");
+	}
+	int ok = !ferror(f) && !fflush(f) && !fsync(fileno(f));
+	int err = errno;
+	if (fclose(f)) { ok = 0; err = errno; }
+	if (ok && !rename(tmp, IPTV_FAV_FILE)) return 1;
+	if (ok) err = errno;
+	printf("mediacenter: IPTV: preferiti non salvati (%s)\n", strerror(err));
+	unlink(tmp);
+	return 0;
+}
+
+static int fav_find(const char *url)
+{
+	if (!iptv_nfav) return -1;
+	unsigned h = fav_hash(url);
+	for (int i = 0; i < iptv_nfav; i++)
+		if (iptv_fav[i].hash == h && !strcmp(iptv_fav[i].url, url)) return i;
+	return -1;
+}
+
+// 1 added, 0 taken away, -1 the favourites are full, -2 not saved (the
+// change stays until the application closes)
+static int fav_toggle(const iptv_ch_t *c)
+{
+	int k = fav_find(c->url);
+	if (k >= 0)
+	{
+		iptv_fav_t *v = &iptv_fav[k];
+		fav_free(v);
+		memmove(v, v + 1, (size_t)(iptv_nfav - k - 1) * sizeof(*v));
+		iptv_nfav--;
+		memset(&iptv_fav[iptv_nfav], 0, sizeof(*v));
+		printf("mediacenter: IPTV: tolto dai preferiti \"%s\"\n", c->label);
+		return fav_save() ? 0 : -2;
+	}
+	if (iptv_nfav >= IPTV_FAV_MAX) return -1;
+	iptv_fav_t *v = &iptv_fav[iptv_nfav];
+	v->name = strdup(c->name);
+	v->url = strdup(c->url);
+	v->ua = c->ua ? strdup(c->ua) : NULL;
+	v->ref = c->ref ? strdup(c->ref) : NULL;
+	if (!v->name || !v->url || (c->ua && !v->ua) || (c->ref && !v->ref)) { fav_free(v); return -2; }
+	v->hash = fav_hash(v->url);
+	iptv_nfav++;
+	printf("mediacenter: IPTV: aggiunto ai preferiti \"%s\"\n", c->label);
+	return fav_save() ? 1 : -2;
+}
+
+// The favourites as the channels of a list (iptv_ch), from memory: what Y
+// changed shows even if the file could not be written.
+static void fav_to_channels(void)
+{
+	iptv_free();
+	if (!iptv_ch) iptv_ch = (iptv_ch_t *)calloc(IPTV_MAX_CH, sizeof(iptv_ch_t));
+	if (!iptv_ch) return;
+	for (int i = 0; i < iptv_nfav; i++)
+	{
+		iptv_fav_t *v = &iptv_fav[i];
+		iptv_ch_t *c = &iptv_ch[iptv_count];
+		char lab[512];
+		iptv_ascii(lab, sizeof(lab), v->name);
+		c->name = strdup(v->name);
+		c->label = strdup(lab);
+		c->url = strdup(v->url);
+		c->group = strdup("");
+		c->ua = iptv_dup(v->ua);
+		c->ref = iptv_dup(v->ref);
+		if (c->name && c->label && c->url && c->group) iptv_count++;
+		else
+		{
+			free(c->name); free(c->label); free(c->url); free(c->group); free(c->ua); free(c->ref);
+			memset(c, 0, sizeof(*c));
+		}
+	}
+}
+
+// The channels of a list (of one group, or all with group NULL). numbered:
+// 001, 002... before the names, the numbers typed during a channel; favs:
+// only the favourites (the "Preferiti" list). A favourite has "* " before
+// its name. Returns 1 to quit the application.
+#define IPTV_ROW_W 240
+static int iptv_channels(const char *group, const char *title, int tune_li, int numbered, int favs)
 {
 	static int ids[IPTV_MAX_CH];
 	static const char *labels[IPTV_MAX_CH + 1];
-	int off = tune_li >= 0, n = 0;
-	if (off) labels[0] = TR("Sintonizza canali");
-	for (int i = 0; i < iptv_count; i++)
-		if (!group || !strcmp(iptv_ch[i].group, group))
-		{
-			ids[n] = i;
-			labels[off + n] = iptv_ch[i].label;
-			n++;
-		}
-	int total = off + n, sel = 0;
+	char *text = (char *)malloc((size_t)(iptv_count ? iptv_count : 1) * IPTV_ROW_W);
+	if (!text) return 0;
+	fav_load();
+	int off = tune_li >= 0, n = 0, sel = 0, built = 0, ret = 0;
 	for (;;)
 	{
+		if (!built)
+		{
+			built = 1;
+			n = 0;
+			if (off) labels[0] = TR("Sintonizza canali");
+			for (int i = 0; i < iptv_count; i++)
+			{
+				if (group && strcmp(iptv_ch[i].group, group)) continue;
+				int fav = iptv_nfav && fav_find(iptv_ch[i].url) >= 0;
+				if (favs && !fav) continue;
+				char *t = text + (size_t)n * IPTV_ROW_W, nb[16] = "";
+				if (numbered) snprintf(nb, sizeof(nb), "%03d ", n + 1);
+				snprintf(t, IPTV_ROW_W, "%s%s%s", nb, fav && !favs ? "* " : "", iptv_ch[i].label);
+				ids[n] = i;
+				labels[off + n] = t;
+				n++;
+			}
+		}
+		int total = off + n;
 		if (sel >= total) sel = total ? total - 1 : 0;
+		// the Y key's help only on this screen (not on those of the
+		// channel being opened or tuned, drawn by the same function)
+		browser_help = "A Apri  B Indietro  Y Preferito  \x10\x11 Pagina  X Esci";
+		browser_help_short = "A Apri  B Indietro  Y Preferito  X Esci";
 		draw_browser(title, labels, NULL, total, sel, TR("Nessun canale in questa lista"));
+		browser_help = browser_help_short = NULL;
 		int top, row_h, page;
 		browser_layout(&top, &row_h, &page);
 		int code = wait_key();
-		if (!code || quit_requested) return 1;
+		if (!code || quit_requested) { ret = 1; break; }
 		code = menu_nav(code, &sel, total, page > 1 ? page : 1);
 		if (!code) continue;
-		if (code == KEY_TAB) return 1;
-		if (code == KEY_ESC || code == KEY_BACKSPACE) return 0;
-		if ((code != KEY_ENTER && code != KEY_PLAY && code != KEY_SPACE) || !total) continue;
+		if (code == KEY_TAB) { ret = 1; break; }
+		if (code == KEY_ESC || code == KEY_BACKSPACE) break;
+		if (code == KEY_SPACE)
+		{
+			// Y: the channel on the cursor in or out of the favourites
+			if (!total || (off && sel == 0)) continue;
+			int r = fav_toggle(&iptv_ch[ids[sel - off]]);
+			if (r == -1) jf_message(title, TR("Preferiti pieni (999)"));
+			else if (r == -2) jf_message(title, TR("Preferiti non salvati"));
+			built = 0;
+			continue;
+		}
+		if ((code != KEY_ENTER && code != KEY_PLAY) || !total) continue;
 		if (off && sel == 0)
 		{
-			if (iptv_tune(tune_li)) return 1;
+			if (iptv_tune(tune_li)) { ret = 1; break; }
 			continue;
 		}
 		int pos = sel - off;
 		int r = iptv_play(ids, n, &pos, title);
 		sel = pos + off;
-		if (r == END_QUIT) return 1;
+		if (r == END_QUIT) { ret = 1; break; }
 	}
+	free(text);
+	return ret;
+}
+
+// The "Preferiti" list. Returns 1 to quit the application.
+static int iptv_favorites(void)
+{
+	char title[256];
+	snprintf(title, sizeof(title), "IPTV / %s", TR("Preferiti"));
+	fav_to_channels();
+	return iptv_channels(NULL, title, -1, 1, 1);
 }
 
 // One list: its groups, or its channels when it has no groups. Returns 1 to
@@ -1303,7 +1537,8 @@ static int iptv_list(int li)
 		return 0;
 	}
 	iptv_make_groups();
-	if (iptv_ngroups <= 1) return iptv_channels(NULL, title, li);
+	int tuned = strstr(iptv_list_label[li], "(sintonizzati)") != NULL; // numbered
+	if (iptv_ngroups <= 1) return iptv_channels(NULL, title, li, tuned, 0);
 
 	static const char *labels[IPTV_MAX_GROUPS + 3];
 	static int dirs[IPTV_MAX_GROUPS + 3];
@@ -1337,13 +1572,15 @@ static int iptv_list(int li)
 		if (code != KEY_ENTER && code != KEY_PLAY && code != KEY_SPACE) continue;
 		if (sel == 0)
 		{
+			// Y is "Preferito" in the channels: here it does not tune
+			if (code == KEY_SPACE) continue;
 			if (iptv_tune(li)) return 1;
 			continue;
 		}
 		char sub[460];
 		snprintf(sub, sizeof(sub), "%.200s / %.200s", title, labels[sel]);
 		const char *g = sel == 1 ? NULL : sel - 1 <= iptv_ngroups ? iptv_groups[sel - 2] : "";
-		if (iptv_channels(g, sub, -1)) return 1;
+		if (iptv_channels(g, sub, -1, tuned, 0)) return 1;
 	}
 }
 
@@ -1352,38 +1589,52 @@ static int iptv_list(int li)
 static int iptv_browse(void)
 {
 	iptv_find_lists();
-	if (!iptv_lists)
+	fav_load();
+	if (!iptv_lists && !iptv_nfav)
 	{
 		jf_message("IPTV", TR("Nessun canale in questa lista"));
 		return 0;
 	}
-	if (iptv_lists == 1)
+	int sel = 0, f_old = -1;
+	if (iptv_lists == 1 && !iptv_nfav)
 	{
 		int r = iptv_list(0);
-		iptv_free();
-		return r;
+		// the first favourite added there: the lists, with "Preferiti"
+		if (r || !iptv_nfav)
+		{
+			iptv_free();
+			return r;
+		}
+		f_old = 0;
 	}
-	static const char *labels[IPTV_MAX_LISTS];
-	static int dirs[IPTV_MAX_LISTS];
-	int sel = 0;
+	static const char *labels[IPTV_MAX_LISTS + 1];
+	static int dirs[IPTV_MAX_LISTS + 1];
 	for (;;)
 	{
-		// read again each time: a list tuned meanwhile is there too
+		// read again each time: a list tuned meanwhile is there too, and
+		// "Preferiti" (first) only while there are favourites
 		iptv_find_lists();
+		int f = iptv_nfav > 0, total = f + iptv_lists;
+		// "Preferiti" come or gone: the cursor stays on the same list
+		if (f_old >= 0 && f != f_old) sel += f - f_old;
+		if (sel < 0) sel = 0;
+		f_old = f;
+		if (f) { labels[0] = TR("Preferiti"); dirs[0] = 1; }
 		for (int i = 0; i < iptv_lists; i++)
 		{
-			labels[i] = iptv_list_label[i];
-			dirs[i] = 1;
+			labels[f + i] = iptv_list_label[i];
+			dirs[f + i] = 1;
 		}
-		if (sel >= iptv_lists) sel = iptv_lists ? iptv_lists - 1 : 0;
-		draw_browser("IPTV", labels, dirs, iptv_lists, sel, NULL);
+		if (sel >= total) sel = total ? total - 1 : 0;
+		draw_browser("IPTV", labels, dirs, total, sel, TR("Nessun canale in questa lista"));
 		int code = wait_key();
 		if (!code || quit_requested) { iptv_free(); return 1; }
-		code = menu_nav(code, &sel, iptv_lists, 1);
+		code = menu_nav(code, &sel, total, 1);
 		if (!code) continue;
 		if (code == KEY_TAB) { iptv_free(); return 1; }
 		if (code == KEY_ESC || code == KEY_BACKSPACE) { iptv_free(); return 0; }
-		if (code != KEY_ENTER && code != KEY_PLAY && code != KEY_SPACE) continue;
-		if (iptv_list(sel)) { iptv_free(); return 1; }
+		if ((code != KEY_ENTER && code != KEY_PLAY && code != KEY_SPACE) || !total) continue;
+		int r = f && sel == 0 ? iptv_favorites() : iptv_list(sel - f);
+		if (r) { iptv_free(); return 1; }
 	}
 }
