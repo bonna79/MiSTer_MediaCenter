@@ -331,12 +331,13 @@ static void jf_free(jv *v)
 }
 
 // The newer path of a Jellyfin call (10.9 and later), then the older one
-// (10.8) when the server does not know it.
+// (10.8) when the server does not know it. 10.8 answers some of them with
+// 405 (GET /Items/{id}: only DELETE and POST), an "other 4xx" for FFmpeg.
 static jv *jf_get_json2(const char *path, const char *old_path, int *err)
 {
 	int e = 0;
 	jv *v = jf_get_json(path, &e);
-	if (!v && old_path && (e == AVERROR_HTTP_NOT_FOUND || e == AVERROR_HTTP_BAD_REQUEST || e == AVERROR_INVALIDDATA))
+	if (!v && old_path && (e == AVERROR_HTTP_NOT_FOUND || e == AVERROR_HTTP_BAD_REQUEST || e == AVERROR_HTTP_OTHER_4XX || e == AVERROR_INVALIDDATA))
 		v = jf_get_json(old_path, &e);
 	if (err) *err = e;
 	return v;
