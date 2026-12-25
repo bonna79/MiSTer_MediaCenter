@@ -473,21 +473,164 @@ static int iptv_load(const char *src)
 // --- Playing ---------------------------------------------------------------------
 
 static int iptv_zap; // the key that ended a live channel: +1 next, -1 previous, 0 back
+static int iptv_goto = -1; // or the channel chosen by its number (its position)
+
+// Channel numbers: three digits within 5 s choose the channel at that place
+// in the list on the screen (001 the first). Digits after the third, or
+// after 5 s, are ignored until the 5 s are over. The digits come from a USB
+// keyboard or an IR receiver seen as a keyboard (FLIRC...), read straight
+// from its device: the MiSTer passes the player only the controller's keys.
+#define IPTV_NUM_SECS 5.0
+static int iptv_num_val, iptv_num_len, iptv_cur_n, iptv_cur_pos;
+static double iptv_num_t0 = -100, iptv_num_msg;
+
+#define KBD_MAX 8
+static int kbd_fd[KBD_MAX], kbd_ev[KBD_MAX], kbd_n; // fd -1: free
+static double kbd_retry;
+
+static int kbd_digit(int code)
+{
+	if (code >= KEY_1 && code <= KEY_9) return code - KEY_1 + 1;
+	if (code == KEY_0) return 0;
+	switch (code)
+	{
+	case KEY_KP0: return 0;
+	case KEY_KP1: return 1;
+	case KEY_KP2: return 2;
+	case KEY_KP3: return 3;
+	case KEY_KP4: return 4;
+	case KEY_KP5: return 5;
+	case KEY_KP6: return 6;
+	case KEY_KP7: return 7;
+	case KEY_KP8: return 8;
+	case KEY_KP9: return 9;
+	}
+	if (code >= KEY_NUMERIC_0 && code <= KEY_NUMERIC_9) return code - KEY_NUMERIC_0;
+	return -1;
+}
+
+// the input devices with digit keys, other than the MiSTer's own, not open
+// yet (looked for again every 2 s: a keyboard plugged in later)
+static void kbd_open(void)
+{
+	for (int i = 0; i < 32; i++)
+	{
+		int slot = -1, open_already = 0;
+		for (int k = 0; k < kbd_n; k++)
+		{
+			if (kbd_fd[k] >= 0 && kbd_ev[k] == i) open_already = 1;
+			if (kbd_fd[k] < 0 && slot < 0) slot = k;
+		}
+		if (open_already) continue;
+		if (slot < 0 && kbd_n < KBD_MAX) slot = kbd_n;
+		if (slot < 0) break;
+		char path[32], name[64] = { 0 };
+		snprintf(path, sizeof(path), "/dev/input/event%d", i);
+		int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+		if (fd < 0) continue;
+		unsigned long bits[KEY_CNT / (8 * sizeof(long)) + 1];
+		memset(bits, 0, sizeof(bits));
+#define KBD_BIT(k) ((bits[(k) / (8 * sizeof(long))] >> ((k) % (8 * sizeof(long)))) & 1)
+		int ok = ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) >= 0 && strcmp(name, MISTER_UINPUT_NAME) &&
+			ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(bits)), bits) >= 0 &&
+			((KBD_BIT(KEY_1) && KBD_BIT(KEY_0)) || KBD_BIT(KEY_KP1) || KBD_BIT(KEY_NUMERIC_1));
+#undef KBD_BIT
+		if (!ok) { close(fd); continue; }
+		printf("mediacenter: IPTV: cifre dei canali da %s (%s)\n", path, name);
+		kbd_fd[slot] = fd;
+		kbd_ev[slot] = i;
+		if (slot == kbd_n) kbd_n++;
+	}
+}
+
+// input_extra while a live channel plays: the next digit key, or 0
+static int kbd_key(double now)
+{
+	if (now >= kbd_retry)
+	{
+		kbd_open();
+		kbd_retry = now + 2.0;
+	}
+	for (int i = 0; i < kbd_n; i++)
+	{
+		struct input_event ev;
+		while (kbd_fd[i] >= 0)
+		{
+			ssize_t r = read(kbd_fd[i], &ev, sizeof(ev));
+			if (r != (ssize_t)sizeof(ev))
+			{
+				if (r < 0 && errno != EAGAIN && errno != EINTR) { close(kbd_fd[i]); kbd_fd[i] = -1; }
+				break;
+			}
+			if (ev.type == EV_KEY && ev.value == 1 && kbd_digit(ev.code) >= 0)
+			{
+				printf("mediacenter: IPTV: cifra %d a %.1f s\n", kbd_digit(ev.code), now);
+				return ev.code;
+			}
+		}
+	}
+	return 0;
+}
+
+// the keys pressed while no channel played are dropped
+static void kbd_drain(void)
+{
+	struct input_event ev;
+	for (int i = 0; i < kbd_n; i++)
+		while (kbd_fd[i] >= 0 && read(kbd_fd[i], &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {}
+}
+
+static void iptv_num_reset(void)
+{
+	iptv_num_val = iptv_num_len = 0;
+	iptv_num_t0 = -100;
+	iptv_num_msg = 0;
+}
+
+// a digit of a channel number: 1 used, 2 used and the channel changes
+static int iptv_num_key(int d)
+{
+	double now = now_seconds();
+	if (now - iptv_num_t0 > IPTV_NUM_SECS)
+	{
+		iptv_num_t0 = now;
+		iptv_num_val = iptv_num_len = 0;
+		iptv_num_msg = 0;
+	}
+	if (iptv_num_len >= 3) return 1; // the number is done: ignored until the 5 s end
+	iptv_num_val = iptv_num_val * 10 + d;
+	if (++iptv_num_len < 3) return 1;
+	int n = iptv_num_val;
+	printf("mediacenter: IPTV: numero %03d su %d canali\n", n, iptv_cur_n);
+	if (n < 1 || n > iptv_cur_n)
+	{
+		iptv_num_msg = now + 3.0;
+		return 1;
+	}
+	if (n - 1 == iptv_cur_pos) return 1; // the channel on the screen
+	iptv_goto = n - 1;
+	iptv_zap = 0;
+	return 2;
+}
 
 // Live: no seeking, no pause; left and right change channel, B goes back.
 // A channel with a length (a film in the list) keeps the normal keys.
 static int iptv_key(int code)
 {
 	if (mc.duration > 0) return 0;
+	int d = kbd_digit(code);
+	if (d >= 0) return iptv_num_key(d);
 	switch (code)
 	{
 	case KEY_RIGHT:
 	case KEY_NEXTSONG:
 		iptv_zap = 1;
+		iptv_num_reset();
 		return 2;
 	case KEY_LEFT:
 	case KEY_PREVIOUSSONG:
 		iptv_zap = -1;
+		iptv_num_reset();
 		return 2;
 	case KEY_ESC:
 	case KEY_STOP:
@@ -522,6 +665,16 @@ static void iptv_osd(osd_info_t *info)
 	if (mc.duration > 0) return;
 	info->live = 1;
 	info->state_label = "IN DIRETTA";
+	double now = now_seconds();
+	static char num[64];
+	if (now < iptv_num_msg) info->state_label = "Canale non presente";
+	else if (iptv_num_len > 0 && iptv_num_len < 3 && now - iptv_num_t0 <= IPTV_NUM_SECS)
+	{
+		char dg[4] = "---";
+		for (int k = 0, v = iptv_num_val; k < iptv_num_len; k++, v /= 10) dg[iptv_num_len - 1 - k] = (char)('0' + v % 10);
+		snprintf(num, sizeof(num), "%s %s", TR("Canale"), dg);
+		info->state_label = num;
+	}
 	info->legend = legend_live;
 	info->legend_n = sizeof(legend_live) / sizeof(legend_live[0]);
 }
@@ -543,6 +696,7 @@ static int iptv_play(const int *ids, int n, int *pos, const char *title)
 {
 	if (boot_wait()) return END_BACK;
 	int tries = 0;
+	iptv_num_reset(); // nothing left from a channel opened before
 	for (;;)
 	{
 		iptv_ch_t *c = &iptv_ch[ids[*pos]];
@@ -582,10 +736,15 @@ static int iptv_play(const int *ids, int n, int *pos, const char *title)
 		native_fb = !mc.audio_only && !getenv("MC_ARMSCALE");
 		aui_path = apath;
 		iptv_zap = 0;
+		iptv_goto = -1;
+		iptv_cur_n = n;
+		iptv_cur_pos = *pos;
 		play_key_hook = iptv_key;
 		play_osd_hook = iptv_osd;
+		if (live) { kbd_drain(); input_extra = kbd_key; }
 		double t0 = now_seconds();
 		int r = media_play(0);
+		input_extra = NULL;
 		play_key_hook = NULL;
 		play_osd_hook = NULL;
 		aui_path = NULL;
@@ -595,6 +754,12 @@ static int iptv_play(const int *ids, int n, int *pos, const char *title)
 		media_max_h = 0;
 		if (r == END_QUIT || quit_requested) return END_QUIT;
 
+		if (r == END_GOTO && iptv_goto >= 0 && iptv_goto < n)
+		{
+			*pos = iptv_goto;
+			tries = 0;
+			continue;
+		}
 		if (r == END_GOTO && iptv_zap && n > 1)
 		{
 			*pos = (*pos + iptv_zap + n) % n;

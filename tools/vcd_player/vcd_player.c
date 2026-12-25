@@ -213,6 +213,7 @@ static const char *const tr_table[][LANG_COUNT] =
 	{ "Apro il canale...", "Opening the channel...", "Abriendo el canal...", "Ouverture de la cha\356ne...", "\326ffne Sender...", "チャンネルを開いています...", "正在打开频道..." },
 	{ "Riconnessione...", "Reconnecting...", "Reconectando...", "Reconnexion...", "Neu verbinden...", "再接続中...", "正在重新连接..." },
 	{ "Audio", "Audio", "Audio", "Audio", "Audio", "音声", "音频" },
+	{ "Canale non presente", "No such channel", "Canal inexistente", "Cha\356ne inexistante", "Sender nicht vorhanden", "そのチャンネルはありません", "频道不存在" },
 	{ "IN DIRETTA", "LIVE", "EN DIRECTO", "EN DIRECT", "LIVE", "ライブ", "直播" },
 	{ "Canale", "Channel", "Canal", "Cha\356ne", "Sender", "チャンネル", "频道" },
 	{ "Sintonizza canali", "Tune channels", "Sintonizar canales", "Rechercher les cha\356nes", "Sender suchen", "チャンネルをスキャン", "扫描频道" },
@@ -1455,6 +1456,9 @@ static void input_open(void)
 // Test builds feed keys from a script instead of the controller (>= 0: a key
 // or none; < 0: read the controller).
 static int (*input_hook)(double now) = NULL;
+// More keys from elsewhere (MediaCenter IPTV: the digits of a keyboard),
+// a key or 0.
+static int (*input_extra)(double now) = NULL;
 
 static int input_key(double now)
 {
@@ -1462,6 +1466,11 @@ static int input_key(double now)
 	{
 		int code = input_hook(now);
 		if (code >= 0) return code;
+	}
+	if (input_extra)
+	{
+		int code = input_extra(now);
+		if (code > 0) return code;
 	}
 	if (input_fd < 0)
 	{

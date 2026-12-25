@@ -5594,6 +5594,8 @@ static int test_key_code(const char *name)
 		{ "enter", KEY_ENTER }, { "esc", KEY_ESC }, { "up", KEY_UP }, { "down", KEY_DOWN },
 		{ "left", KEY_LEFT }, { "right", KEY_RIGHT }, { "space", KEY_SPACE }, { "tab", KEY_TAB },
 		{ "play", KEY_PLAY }, { "pause", KEY_PAUSE }, { "pgup", KEY_PAGEUP }, { "pgdn", KEY_PAGEDOWN },
+		{ "k0", KEY_0 }, { "k1", KEY_1 }, { "k2", KEY_2 }, { "k3", KEY_3 }, { "k4", KEY_4 },
+		{ "k5", KEY_5 }, { "k6", KEY_6 }, { "k7", KEY_7 }, { "k8", KEY_8 }, { "k9", KEY_9 }, { "kp1", KEY_KP1 },
 	};
 	for (unsigned i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
 		if (!strcmp(name, keys[i].name)) return keys[i].code;
