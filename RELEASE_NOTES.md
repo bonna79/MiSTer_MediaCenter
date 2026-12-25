@@ -8,9 +8,12 @@
 
 - **IPTV:** la nuova voce **IPTV** nell'elenco delle sorgenti apre le liste di canali M3U (`.m3u`, `.m3u8`) messe nella cartella `/media/fat/IPTV` o scritte in `mediacenter.ini` (`MC_IPTV=`). Funziona con le liste gratuite come [Free-TV/IPTV](https://github.com/Free-TV/IPTV) e [iptv-org](https://github.com/iptv-org/iptv). I canali H.264 progressivi in 720p e 1080p usano l'acceleratore FPGA; ◄► cambiano canale, ▲▼ la traccia audio. Menu e comandi dell'IPTV sono in tutte le 7 lingue del menu.
 - **Sintonizza canali:** la prima riga di ogni lista prova tutti i canali e scrive una nuova lista, `<nome> (sintonizzati).m3u`, con solo quelli che si vedono bene, uno per nome.
+- **Numeri dei canali:** nelle liste sintonizzate e nei preferiti i canali sono numerati 001, 002…; durante un canale si sceglie il numero con 3 cifre da una tastiera USB o da un ricevitore IR che funziona come tastiera.
+- **Preferiti:** **Y** in una lista di canali aggiunge o toglie il canale; la voce **Preferiti** raccoglie i preferiti di tutte le liste.
 - **Canali a 50 immagini al secondo** mostrati a 25 regolari, e **lettura della rete separata** (fino a 3 secondi avanti): niente più scatti quando la rete ritarda.
 - **Main allineato alla Release ufficiale 20261203** di Main_MiSTer e **colore in composito/S-Video a 480i** nel menu di MMC (il Main non applica più `yc.txt` al proprio menu).
 - **Cambio della traccia audio nei file:** la nuova traccia ora si sente (prima in alcuni file restava muta).
+- **Jellyfin 10.8:** video e musica ora partono anche con un server Jellyfin 10.8 (prima "Server Jellyfin non raggiungibile", [segnalazione #4](https://github.com/bonna79/MiSTer_MediaCenter/issues/4)).
 - **Nuova immagine** con la scritta Ver. 4.7 H264 Jellyfin IPTV.
 
 Cambiano il Main `MiSTer_MediaCenter` e il lettore `mediacenter`; il core del menu `menu_mediacenter.rbf` è lo stesso della 4.6.2. **Dopo l'aggiornamento riavvia il MiSTer**, perché cambia il Main.
@@ -25,6 +28,7 @@ Provata su un MiSTer vero dal 22 al 25 dicembre 2026, su CRT Sony Trinitron (SCA
 | --- | --- |
 | Liste Free-TV Italia (circa 440 canali) e iptv-org Italia (circa 410) | Si aprono, i gruppi e i canali si scorrono, ◄► cambiano canale |
 | Sintonizza canali | Funziona: restano i canali che si vedono, senza doppioni |
+| Numeri dei canali da tastiera USB | Funzionano |
 | Canali H.264 720p e 1080p a 25 e 30 fps (Boing, Food Network) | Acceleratore acceso; Boing 0,3% e Food Network 0,6% di immagini non mostrate |
 | Canali 720p a 50 fps (Canale 5, Italia 1) | Canale 5: 24,9 immagini al secondo regolari, nessuna in ritardo (prima 16,5) |
 | Canali Mediaset con (G) | Si chiudono a tratti: il server risponde "HTTP 451" (blocco geografico), non dipende da MMC |
@@ -65,9 +69,12 @@ Copia in `/media/fat/MiSTer.ini` le righe di `MMC_MiSTer_ini.txt`: `vga_scaler=0
 
 - **IPTV:** the new **IPTV** entry in the source list opens the M3U channel lists (`.m3u`, `.m3u8`) put in the `/media/fat/IPTV` folder or written in `mediacenter.ini` (`MC_IPTV=`). It works with free lists such as [Free-TV/IPTV](https://github.com/Free-TV/IPTV) and [iptv-org](https://github.com/iptv-org/iptv). Progressive H.264 channels in 720p and 1080p use the FPGA accelerator; ◄► change channel, ▲▼ the audio track. The IPTV menus and controls are in all 7 menu languages.
 - **Tune channels:** the first row of every list tries all the channels and writes a new list, `<name> (sintonizzati).m3u`, with only the ones that play well, one per name.
+- **Channel numbers:** in tuned lists and in the favorites the channels are numbered 001, 002…; during a channel you pick the number with 3 digits on a USB keyboard or on an IR receiver that works as a keyboard.
+- **Favorites:** **Y** in a channel list adds or removes the channel; the **Favorites** entry gathers the favorites of all lists.
 - **Channels at 50 pictures per second** shown at a steady 25, and **separate network reading** (up to 3 seconds ahead): no more stutter when the network is late.
 - **Main aligned with the official Release 20261203** of Main_MiSTer and **colour on composite/S-Video at 480i** in the MMC menu (the Main no longer applies `yc.txt` to its own menu).
 - **Audio track switch in files:** the new track is now heard (before, in some files, it stayed silent).
+- **Jellyfin 10.8:** videos and music now play with a Jellyfin 10.8 server too (before "Jellyfin server not reachable", [issue #4](https://github.com/bonna79/MiSTer_MediaCenter/issues/4)).
 - **New image** with the text Ver. 4.7 H264 Jellyfin IPTV.
 
 The `MiSTer_MediaCenter` Main and the `mediacenter` player change; the menu core `menu_mediacenter.rbf` is the same as in 4.6.2. **Restart the MiSTer after updating**, because the Main changes.
@@ -82,6 +89,7 @@ Tested on a real MiSTer from December 22 to 25, 2026, on a Sony Trinitron CRT (S
 | --- | --- |
 | Free-TV Italy (about 440 channels) and iptv-org Italy (about 410) lists | They open, groups and channels scroll, ◄► change channel |
 | Tune channels | Works: the channels that play remain, without duplicates |
+| Channel numbers from a USB keyboard | They work |
 | H.264 channels 720p and 1080p at 25 and 30 fps (Boing, Food Network) | Accelerator on; Boing 0.3% and Food Network 0.6% of pictures not shown |
 | 720p channels at 50 fps (Canale 5, Italia 1) | Canale 5: 24.9 steady pictures per second, none late (before 16.5) |
 | Mediaset channels with (G) | They close now and then: the server replies "HTTP 451" (geo-block), not caused by MMC |

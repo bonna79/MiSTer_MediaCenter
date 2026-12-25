@@ -40,7 +40,7 @@ The player's on-screen texts are in Italian unless you choose another menu langu
 
 ## What's new in version 4.7
 
-4.7 adds **live TV over the internet (IPTV)** from free channel lists, with **channel tuning** that keeps only the channels that play well, and a **new image**. The `MiSTer_MediaCenter` Main and the `mediacenter` player change; the `menu_mediacenter.rbf` menu core is the same as in 4.6.2.
+4.7 adds **live TV over the internet (IPTV)** from free channel lists, with **channel tuning** that keeps only the channels that play well, **channel numbers**, **favorites** and a **new image**. The `MiSTer_MediaCenter` Main and the `mediacenter` player change; the `menu_mediacenter.rbf` menu core is the same as in 4.6.2.
 
 - **IPTV:** the new **IPTV** entry in the source list opens the M3U channel lists (`.m3u` and `.m3u8` files) that you put in the `/media/fat/IPTV` folder, or the addresses written in `mediacenter.ini`. Channels arrive over http and https. How to add the free lists and how to use it: see [IPTV](#iptv).
   - A progressive H.264 channel in 720p or 1080p uses the FPGA accelerator, like files do.
@@ -48,11 +48,14 @@ The player's on-screen texts are in Italian unless you choose another menu langu
   - ◄► go to the previous or next channel of the list, ▲▼ change the audio track.
   - The IPTV menus and controls are in all the menu languages: Italian, English, Spanish, French, German, Japanese and Chinese.
 - **Tune channels:** the first row of every list tries all the channels, without showing them, and writes a new list with only the ones that play well, one per name (the most compatible). No more scrolling through thousands of rows with duplicate or dead channels.
+- **Channel numbers:** in tuned lists and in the favorites the channels are numbered 001, 002, 003… During a channel, type the 3-digit number on a USB keyboard or on an IR remote receiver that works as a keyboard, and MMC switches to that channel.
+- **Favorites:** in a channel list **Y** adds the channel to the favorites or removes it (a `*` before the name marks it). The **Favorites** entry, which appears before the lists as soon as there is one favorite, gathers the favorites of all lists.
 - **Channels at 50 pictures per second:** they play at a steady 25 pictures per second, without judder. Before, the skipped pictures were uneven.
 - **Separate network reading:** during a live channel the network is read on its own, up to 3 seconds ahead. When the network is briefly late, the video no longer stutters.
 - **Main aligned with the official Main_MiSTer Release of December 3, 2026** (`Release 20261203`), with the official changes for the cores.
 - **Colour on composite and S-Video at 480i in the MMC menu:** with a `yc.txt` file holding the official menu line (`MENU_59.9i`), the MMC menu at 480i came out in black and white. Now the MMC Main does not apply `yc.txt` to its own menu.
 - **Audio track switch in files:** with ▲▼ the new track is now heard. Before, in some files, it stayed silent.
+- **Jellyfin 10.8:** with a Jellyfin 10.8 server, videos and music now play. Before, browsing worked, but opening an item showed "Jellyfin server not reachable".
 - **New image** with the text Ver. 4.7 H264 Jellyfin IPTV.
 
 **Updating from 4.6.3:** run **Update_Mister_Media_Center** from the Scripts menu, or extract the 4.7 zip over the old files. The Main changes, so **restart the MiSTer** afterwards. `MiSTer.ini` and `mediacenter.ini` stay as they are.
@@ -63,6 +66,7 @@ Tested on a real MiSTer from December 22 to 25, 2026, on a Sony Trinitron CRT (S
 | --- | --- |
 | Free-TV Italy (about 440 channels) and iptv-org Italy (about 410) lists | They open, groups and channels scroll, ◄► change channel |
 | Tune channels | Works: the channels that play remain, without duplicates |
+| Channel numbers from a USB keyboard | They work |
 | H.264 channels 720p and 1080p at 25 and 30 fps (Boing, Food Network) | Accelerator on; Boing 0.3% and Food Network 0.6% of pictures not shown |
 | 720p channels at 50 fps (Canale 5, Italia 1) | Canale 5: 24.9 steady pictures per second, none late (before 16.5) |
 | Mediaset channels with (G) | They close now and then: the server replies "HTTP 451" (geo-block), not caused by MMC |
@@ -531,7 +535,7 @@ Only this second start is needed: no MiSTer restart and no change to `MiSTer.ini
 | MP1, MP2, MP3, Ogg, Opus, FLAC, WAV and AAC music; MOD, XM, S3M, IT tracker modules (and MED, MTM, 669, OKT, STM...) | From **Scripts → Mister_Media_Center** | The tracks of a folder play one after the other, like an album |
 | Audio CDs (CD Extra too) and audio `.bin`/`.cue` images | Start by themselves in the `mediacenter` audio screen (or with the core set in `AUDIOCD=` or with [MiSTer Hi-Fi](https://github.com/Anime0t4ku/MiSTer_Hi-Fi)) | Tracks play with no gaps, names from CD-Text, ◄► track, L/R fast |
 | Movies, series and music from a [Jellyfin](https://jellyfin.org) server (for example on a Mac or PC) | From **Scripts → Mister_Media_Center → Jellyfin** | The original file arrives as it is: FPGA accelerator, CRT, audio screen, subtitles and audio tracks as for a file on the SD card; resumes where you left off |
-| Live TV channels over the internet (IPTV), from free M3U lists | From **Scripts → Mister_Media_Center → IPTV** (since 4.7) | Channel groups, ◄► previous/next channel, audio tracks, FPGA accelerator for 720p and 1080p, tuning that keeps only the channels that play well. See [IPTV](#iptv) |
+| Live TV channels over the internet (IPTV), from free M3U lists | From **Scripts → Mister_Media_Center → IPTV** (since 4.7) | Channel groups, ◄► previous/next channel, audio tracks, FPGA accelerator for 720p and 1080p, tuning that keeps only the channels that play well, channel numbers, favorites. See [IPTV](#iptv) |
 | PSX, Saturn, Mega CD, PC Engine CD… games | Start by themselves, with the `_Physical Disc Cores` | Handled by the Physical Disc Main |
 
 CD-Rs with DivX or MP3 files do not start by themselves: open them from **Scripts → Mister_Media_Center → Disco nel lettore**.
@@ -548,7 +552,7 @@ MMC connects to a [Jellyfin](https://jellyfin.org) server on the home network (t
 
 ### IPTV
 
-MMC receives the TV channels that broadcasters stream live on the internet, from channel lists in **M3U** format. The **IPTV** entry appears in the source list as soon as there is at least one list (with `MC_IPTV=0` in `mediacenter.ini` it never appears).
+MMC receives the TV channels that broadcasters stream live on the internet, from channel lists in **M3U** format. The **IPTV** entry appears in the source list as soon as there is at least one list or one favorite channel (with `MC_IPTV=0` in `mediacenter.ini` it never appears).
 
 **Where the lists go:**
 
@@ -582,14 +586,18 @@ Use only lists of free, legal channels. Channels and their addresses change ofte
 **How to use it:**
 
 - Pick the list. If the list splits the channels into two or more groups (`group-title`), after **Tune channels** come **All channels**, the groups and at the bottom **Other channels** (those without a group). With one group or none the channels appear right away: that is the case of the two lists above.
-- Pick the channel with **A**. While watching a channel ◄► go to the previous or next channel of the same list, ▲▼ change the audio track, **B** returns to the list, **X** exits. On a live channel there is no pause and no fast forward or rewind.
+- Pick the channel with **A** or **Start**; **Y** adds it to the favorites or removes it (see below). While watching a channel ◄► go to the previous or next channel of the same list, the digits of a USB keyboard pick the channel by number, ▲▼ change the audio track, **B** returns to the list, **X** exits. On a live channel there is no pause and no fast forward or rewind.
 - If a channel stops by itself, MMC reopens it up to 3 times in a row ("Reconnecting...").
 - A channel with several qualities is opened in the best one up to 720 lines: that is the most the MiSTer shows well, and 1080p at 50 pictures per second is too heavy. `MC_IPTV_MAX=576` (or `480`) picks a lighter quality; `MC_IPTV_MAX=0` removes the limit.
 - In the Free-TV lists, **(G)** after the name marks a channel blocked outside Italy (geo-blocked). The server of these channels sometimes refuses the video in Italy too (it replies "HTTP 451"): the channel closes now and then, and MMC can do nothing about it.
 - Links to YouTube and Twitch, and rtmp, rtsp or udp channels, are skipped: the player does not read them.
 - The certificates of https sites are not checked (the MiSTer has no list of authorities), as most IPTV players do.
 
-**Tune channels:** it is the first row of every list. MMC tries every channel of the list, without showing it (up to 12 seconds each, 3 at a time), and looks at how its video is made. The screen shows how many channels it has tried and how many are good. At the end it writes in `/media/fat/IPTV` a new list, **`<list name> (sintonizzati).m3u`**, which appears among the lists (if you had only one list before, go back to the sources and open **IPTV** again). In the new list:
+**Channel numbers:** in tuned lists and in **Favorites** every channel has a number, 001, 002, 003…, in the order you see it. If the list has groups, every group and **All channels** count from 001. While a channel is playing (not in the list: open a channel with **A** first), type the number with 3 digits, within 5 seconds, on a USB keyboard (the numeric keypad too) or on an IR remote receiver that works as a USB keyboard: for example `0`, `1`, `2` goes to channel 012. "Channel 01-" appears over the video while you type; extra digits are ignored. If the number does not exist, "No such channel" appears. Numbers cannot be typed with the pad.
+
+**Favorites:** in a channel list press **Y** on the channel to add it to the favorites: `*` appears before its name. Another **Y** removes it. In the channel list **Y** is only for favorites and does not open the channel: use **A** or **Start** to open it. In the list of lists and of groups **Y** opens like **A**. As long as there is at least one favorite, the **Favorites** entry comes first among the lists: it gathers the channels of all lists, numbered, and inside it **Y** removes the channel from the favorites. Favorites are saved in `/media/fat/linux/mediacenter_iptv_preferiti.m3u` (999 at most) and stay even if you delete or redo the lists. When you remove the last one, the file is deleted. A favorite is tied to the channel's address: if the updated list changes the address, the channel loses its `*` in the list and Favorites keeps the old one (remove it with **Y** and add the new one).
+
+**Tune channels:** it is the first row of every list (not of **Favorites**). MMC tries every channel of the list, without showing it (up to 12 seconds each, 3 at a time), and looks at how its video is made. The screen shows how many channels it has tried and how many are good. At the end it writes in `/media/fat/IPTV` a new list, **`<list name> (sintonizzati).m3u`**, which appears among the lists (if you had only one list and no favorites, go back to the sources and open **IPTV** again). In the new list:
 
 - the channels that play well remain: those up to 30 pictures per second (H.264 in 720p and 1080p with the accelerator; on the ARM, without the accelerator, up to 720x576 or progressive up to 1280x720 pixels, like 960x540), H.264 720p at 50 pictures per second with the accelerator, and radio stations;
 - the channels that do not open are removed, along with HEVC (H.265) channels, 1080p at 50 pictures per second, 50 pictures per second without the accelerator, interlaced HD and the other channels too large for the ARM, which the MiSTer does not show well;
@@ -868,10 +876,10 @@ Use the controller, with the MiSTer menu buttons.
 | ◄ ► | Previous/next page | Previous/next chapter; without chapters jumps 60 seconds; in music changes track |
 | ▲ ▼ | Up and down | Changes audio track, or the channel (stereo, left, right) |
 | L / R | | Rewind / fast forward |
-| Y | | DVD, Video CD and Super Video CD: disc menu |
+| Y | In the IPTV channel list: adds or removes the favorite | DVD, Video CD and Super Video CD: disc menu |
 | X | Exits | Exits (confirm with A) |
 
-During an IPTV channel ◄► go to the previous or next channel of the list, ▲▼ change the audio track and **B** returns to the list; on a live channel there is no pause and no fast forward or rewind.
+During an IPTV channel ◄► go to the previous or next channel of the list, ▲▼ change the audio track, the digits of a USB keyboard pick the channel by number and **B** returns to the list; on a live channel there is no pause and no fast forward or rewind.
 
 In a DVD menu the D-pad picks the button, **A** or **Start** confirms it and **Y** returns to the film. In a Video CD or Super Video CD menu ▲▼ pick the entry, **A** starts it and **Start** opens the default one.
 
