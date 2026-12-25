@@ -212,6 +212,7 @@ static const char *const tr_table[][LANG_COUNT] =
 	{ "Canale non disponibile", "Channel not available", "Canal no disponible", "Cha\356ne indisponible", "Sender nicht verf\374gbar", "チャンネルを利用できません", "频道不可用" },
 	{ "Apro il canale...", "Opening the channel...", "Abriendo el canal...", "Ouverture de la cha\356ne...", "\326ffne Sender...", "チャンネルを開いています...", "正在打开频道..." },
 	{ "Riconnessione...", "Reconnecting...", "Reconectando...", "Reconnexion...", "Neu verbinden...", "再接続中...", "正在重新连接..." },
+	{ "Audio", "Audio", "Audio", "Audio", "Audio", "音声", "音频" },
 	{ "IN DIRETTA", "LIVE", "EN DIRECTO", "EN DIRECT", "LIVE", "ライブ", "直播" },
 	{ "Canale", "Channel", "Canal", "Cha\356ne", "Sender", "チャンネル", "频道" },
 	{ "Sintonizza canali", "Tune channels", "Sintonizar canales", "Rechercher les cha\356nes", "Sender suchen", "チャンネルをスキャン", "扫描频道" },

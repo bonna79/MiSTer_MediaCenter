@@ -2,31 +2,34 @@
 
 > Sviluppato con l'aiuto dell'intelligenza artificiale (Claude di Anthropic). / Developed with the help of AI (Anthropic's Claude).
 
-**MiSTer MediaCenter 4.6.3** trasforma il MiSTer in un lettore per DVD-Video, Video CD, Super Video CD, video DivX/Xvid/MP4/MKV e musica, da disco, SD, USB, rete e server Jellyfin, su HDMI e su CRT a 15 kHz.
+**MiSTer MediaCenter 4.7** trasforma il MiSTer in un lettore per DVD-Video, Video CD, Super Video CD, video DivX/Xvid/MP4/MKV e musica, da disco, SD, USB, rete e server Jellyfin, e ora anche per i **canali TV in diretta via internet (IPTV)**, su HDMI e su CRT a 15 kHz.
 
-**Novità della 4.6.3:**
+**Novità della 4.7:**
 
-- **Menu in giapponese e in cinese semplificato:** si sceglie dalla pagina Impostazioni, riga Lingua menu (日本語, 简体中文), oppure con `MC_LANG=ja` o `MC_LANG=zh` in `mediacenter.ini`. I caratteri vengono dal carattere libero Noto Sans CJK, disegnati in anticipo per ogni dimensione usata dai menu, così si leggono bene sia sul CRT a 15 kHz sia sul televisore LCD. La schermata audio resta in inglese.
-- **Bandiera della lingua:** nella pagina Impostazioni, accanto al nome della lingua del menu c'è la sua bandiera, ben visibile anche sul CRT.
-- **MMC dall'elenco dei core:** il nuovo file `_Utility/Mister_Media_Center.mgl` mette la voce **Mister_Media_Center** nella cartella Utility dell'elenco dei core del MiSTer. Dal menu del MiSTer apre MMC come lo script dagli Scripts. Dentro un core che usa un altro Main (quello ufficiale o quello di Physical Disc) il MiSTer scrive "No rbf found!": torna prima al menu.
-- **Nuova immagine** con la scritta Ver. 4.6.3, mostrata solo quando apri MMC dallo script o dal file MGL. Quando MMC parte da solo per un DVD, un Video CD, un CD o DVD dati o un altro disco, l'immagine non si vede.
+- **IPTV:** la nuova voce **IPTV** nell'elenco delle sorgenti apre le liste di canali M3U (`.m3u`, `.m3u8`) messe nella cartella `/media/fat/IPTV` o scritte in `mediacenter.ini` (`MC_IPTV=`). Funziona con le liste gratuite come [Free-TV/IPTV](https://github.com/Free-TV/IPTV) e [iptv-org](https://github.com/iptv-org/iptv). I canali H.264 in 720p e 1080p usano l'acceleratore FPGA; ◄► cambiano canale, ▲▼ la traccia audio. Le scritte dell'IPTV sono in tutte le 7 lingue del menu.
+- **Sintonizza canali:** la prima riga di ogni lista prova tutti i canali e scrive una nuova lista, `<nome> (sintonizzati).m3u`, con solo quelli che si vedono bene, uno per nome.
+- **Canali a 50 immagini al secondo** mostrati a 25 regolari, e **lettura della rete separata** (fino a 3 secondi avanti): niente più scatti quando la rete ritarda.
+- **Main allineato alla Release ufficiale 20261203** di Main_MiSTer e **colore in composito/S-Video a 480i** nel menu di MMC (il Main non applica più `yc.txt` al proprio menu).
+- **Cambio della traccia audio nei file:** la nuova traccia ora si sente (prima in alcuni file restava muta).
+- **Nuova immagine** con la scritta Ver. 4.7 H264 Jellyfin IPTV.
 
 Cambiano il Main `MiSTer_MediaCenter` e il lettore `mediacenter`; il core del menu `menu_mediacenter.rbf` è lo stesso della 4.6.2. **Dopo l'aggiornamento riavvia il MiSTer**, perché cambia il Main.
 
-**Documentazione completa (PDF, 23 pagine):** [italiano](https://github.com/bonna79/MiSTer_MediaCenter/releases/download/v4.6.3/MMC_4.6.3_documentazione_completa_IT.pdf) · [English](https://github.com/bonna79/MiSTer_MediaCenter/releases/download/v4.6.3/MMC_4.6.3_documentation_complete_EN.pdf). Spiega il chip FPGA, il lettore ARM, i passaggi fra ARM e FPGA, le uscite HDMI e CRT, le novità dalla 4.5 alla 4.6.3 (lingue, impostazioni, sottotitoli, script di aggiornamento, acceleratore dopo i salti, giapponese e cinese, file MGL) e come ricostruire tutto da zero. I PDF sono anche nella cartella [docs](https://github.com/bonna79/MiSTer_MediaCenter/tree/main/docs).
+**Come aggiungere le liste gratuite e come funziona la sintonizzazione:** sezione [IPTV](https://github.com/bonna79/MiSTer_MediaCenter#iptv) del README.
 
-Provata su un MiSTer vero dal 23 al 24 novembre 2026, su CRT Sony Trinitron (SCART RGB) e HDMI insieme:
+**Documentazione completa (PDF):** [italiano](https://github.com/bonna79/MiSTer_MediaCenter/releases/download/v4.7/MMC_4.7_documentazione_completa_IT.pdf) · [English](https://github.com/bonna79/MiSTer_MediaCenter/releases/download/v4.7/MMC_4.7_documentation_complete_EN.pdf). I PDF sono anche nella cartella [docs](https://github.com/bonna79/MiSTer_MediaCenter/tree/main/docs).
+
+Provata su un MiSTer vero dal 22 al 25 dicembre 2026, su CRT Sony Trinitron (SCART RGB) e HDMI insieme:
 
 | Prova | Risultato |
 | --- | --- |
-| Menu in giapponese e in cinese, anche dalla pagina Impostazioni | Si legge molto bene sul CRT e sul televisore LCD |
-| Bandiera accanto a Lingua menu | Funziona |
-| MMC dal file MGL nel menu del MiSTer | Si apre come dallo script |
-| MGL scelto dentro un core normale e dentro un core A0CD (altro Main) | "No rbf found!", come previsto |
-| Disco all'accensione: DVD video, DVD dati con DivX, XviD e MKV | Partono da soli come prima |
-| One Piece 1080p con salti | Acceleratore sempre acceso, 0 immagini perse dall'FPGA |
+| Liste Free-TV Italia (circa 440 canali) e iptv-org Italia (circa 410) | Si aprono, i gruppi e i canali si scorrono, ◄► cambiano canale |
+| Sintonizza canali | Funziona: restano i canali che si vedono, senza doppioni |
+| Canali H.264 720p e 1080p a 25 e 30 fps (Boing, Food Network) | Acceleratore acceso; Boing 0,3% e Food Network 0,6% di immagini non mostrate |
+| Canali 720p a 50 fps (Canale 5, Italia 1) | Canale 5: 24,9 immagini al secondo regolari, nessuna in ritardo (prima 16,5) |
+| Canali Mediaset con (G) | Si chiudono a tratti: il server risponde "HTTP 451" (blocco geografico), non dipende da MMC |
 
-Dettagli nel [README](https://github.com/bonna79/MiSTer_MediaCenter#novità-della-versione-463). Le novità della 4.6.2 e delle versioni precedenti sono nel [README](https://github.com/bonna79/MiSTer_MediaCenter#novità-della-versione-462).
+Dettagli nel [README](https://github.com/bonna79/MiSTer_MediaCenter#novità-della-versione-47). Le novità della 4.6.3 e delle versioni precedenti sono nel [README](https://github.com/bonna79/MiSTer_MediaCenter#novità-della-versione-463).
 
 **Ringraziamenti:**
 
@@ -35,7 +38,7 @@ Dettagli nel [README](https://github.com/bonna79/MiSTer_MediaCenter#novità-dell
 - **mad4gith**, per le idee suggerite per migliorare MMC.
 - **FDA**, per il supporto tecnico e l'aiuto a chiudere il seme 12 del core FPGA.
 
-**Installazione:** estrai `MiSTer_MediaCenter.zip` nella cartella principale della SD: contiene tutto quello che serve a MMC. Aggiorna sempre tutti i file insieme. **Dalla 4.6.2, 4.6.1 o 4.6:** lancia **Update_Mister_Media_Center** dal menu Scripts oppure estrai lo zip sopra i file vecchi, poi riavvia (il Main è cambiato); `MiSTer.ini` e `mediacenter.ini` restano come sono. **Dalla 4.0:** cancella anche il vecchio script `/media/fat/Scripts/mediacenter.sh` (altrimenti negli Scripts compaiono due voci). Chi non ha ancora lo script lo scarica una volta via ssh: `cd /media/fat/Scripts && curl -sSfL --cacert /etc/ssl/certs/cacert.pem -O https://raw.githubusercontent.com/bonna79/MiSTer_MediaCenter/main/Scripts/Update_Mister_Media_Center.sh` ([guida](https://github.com/bonna79/MiSTer_MediaCenter#installare-o-aggiornare-con-lo-script)).
+**Installazione:** estrai `MiSTer_MediaCenter.zip` nella cartella principale della SD: contiene tutto quello che serve a MMC. Aggiorna sempre tutti i file insieme. **Dalla 4.6.3, 4.6.2, 4.6.1 o 4.6:** lancia **Update_Mister_Media_Center** dal menu Scripts oppure estrai lo zip sopra i file vecchi, poi riavvia (il Main è cambiato); `MiSTer.ini` e `mediacenter.ini` restano come sono. **Dalla 4.0:** cancella anche il vecchio script `/media/fat/Scripts/mediacenter.sh` (altrimenti negli Scripts compaiono due voci). Chi non ha ancora lo script lo scarica una volta via ssh: `cd /media/fat/Scripts && curl -sSfL --cacert /etc/ssl/certs/cacert.pem -O https://raw.githubusercontent.com/bonna79/MiSTer_MediaCenter/main/Scripts/Update_Mister_Media_Center.sh` ([guida](https://github.com/bonna79/MiSTer_MediaCenter#installare-o-aggiornare-con-lo-script)).
 
 | File | Cartella |
 | --- | --- |
@@ -56,34 +59,37 @@ Copia in `/media/fat/MiSTer.ini` le righe di `MMC_MiSTer_ini.txt`: `vga_scaler=0
 
 ---
 
-**English:** **MiSTer MediaCenter 4.6.3** turns the MiSTer into a player for DVD-Video, Video CD, Super Video CD, DivX/Xvid/MP4/MKV video and music, from disc, SD, USB, network and Jellyfin server, over HDMI and on a 15 kHz CRT.
+**English:** **MiSTer MediaCenter 4.7** turns the MiSTer into a player for DVD-Video, Video CD, Super Video CD, DivX/Xvid/MP4/MKV video and music, from disc, SD, USB, network and Jellyfin server, and now also for **live TV channels over the internet (IPTV)**, over HDMI and on a 15 kHz CRT.
 
-**What's new in 4.6.3:**
+**What's new in 4.7:**
 
-- **Menu in Japanese and Simplified Chinese:** choose it on the Settings page, Menu language row (日本語, 简体中文), or with `MC_LANG=ja` or `MC_LANG=zh` in `mediacenter.ini`. The characters come from the free Noto Sans CJK font, drawn in advance for every size the menus use, so they read well both on the 15 kHz CRT and on the LCD TV. The audio screen stays in English.
-- **Language flag:** on the Settings page, the flag of the menu language sits beside its name, easy to see on the CRT too.
-- **MMC from the core list:** the new file `_Utility/Mister_Media_Center.mgl` adds the **Mister_Media_Center** entry to the Utility folder of the MiSTer core list. From the MiSTer menu it opens MMC like the script from Scripts. Inside a core that uses another Main (the official one or the Physical Disc one) the MiSTer shows "No rbf found!": go back to the menu first.
-- **New picture** reading Ver. 4.6.3, shown only when you open MMC from the script or from the MGL file. When MMC starts by itself for a DVD, a Video CD, a data CD or DVD or another disc, the picture is not shown.
+- **IPTV:** the new **IPTV** entry in the source list opens the M3U channel lists (`.m3u`, `.m3u8`) put in the `/media/fat/IPTV` folder or written in `mediacenter.ini` (`MC_IPTV=`). It works with free lists such as [Free-TV/IPTV](https://github.com/Free-TV/IPTV) and [iptv-org](https://github.com/iptv-org/iptv). H.264 channels in 720p and 1080p use the FPGA accelerator; ◄► change channel, ▲▼ the audio track. The IPTV texts are in all 7 menu languages.
+- **Tune channels:** the first row of every list tries all the channels and writes a new list, `<name> (sintonizzati).m3u`, with only the ones that play well, one per name.
+- **Channels at 50 pictures per second** shown at a steady 25, and **separate network reading** (up to 3 seconds ahead): no more stutter when the network is late.
+- **Main aligned with the official Release 20261203** of Main_MiSTer and **colour on composite/S-Video at 480i** in the MMC menu (the Main no longer applies `yc.txt` to its own menu).
+- **Audio track switch in files:** the new track is now heard (before, in some files, it stayed silent).
+- **New picture** reading Ver. 4.7 H264 Jellyfin IPTV.
 
 The `MiSTer_MediaCenter` Main and the `mediacenter` player change; the menu core `menu_mediacenter.rbf` is the same as in 4.6.2. **Restart the MiSTer after updating**, because the Main changes.
 
-**Complete documentation (PDF, 23 pages):** [English](https://github.com/bonna79/MiSTer_MediaCenter/releases/download/v4.6.3/MMC_4.6.3_documentation_complete_EN.pdf) · [italiano](https://github.com/bonna79/MiSTer_MediaCenter/releases/download/v4.6.3/MMC_4.6.3_documentazione_completa_IT.pdf). It explains the FPGA chip, the ARM player, the hand-offs between ARM and FPGA, the HDMI and CRT outputs, what is new from 4.5 to 4.6.3 (languages, settings, subtitles, update script, accelerator after jumps, Japanese and Chinese, MGL file) and how to rebuild everything from scratch. The PDFs are also in the [docs](https://github.com/bonna79/MiSTer_MediaCenter/tree/main/docs) folder.
+**How to add the free lists and how tuning works:** [IPTV](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#iptv) section of the README.
 
-Tested on a real MiSTer from 23 to 24 November 2026, on a Sony Trinitron CRT (SCART RGB) and HDMI together:
+**Complete documentation (PDF):** [English](https://github.com/bonna79/MiSTer_MediaCenter/releases/download/v4.7/MMC_4.7_documentation_complete_EN.pdf) · [italiano](https://github.com/bonna79/MiSTer_MediaCenter/releases/download/v4.7/MMC_4.7_documentazione_completa_IT.pdf). The PDFs are also in the [docs](https://github.com/bonna79/MiSTer_MediaCenter/tree/main/docs) folder.
+
+Tested on a real MiSTer from 22 to 25 December 2026, on a Sony Trinitron CRT (SCART RGB) and HDMI together:
 
 | Test | Result |
 | --- | --- |
-| Japanese and Chinese menus, also from the Settings page | Read very well on the CRT and on the LCD TV |
-| Flag beside Menu language | Working |
-| MMC from the MGL file in the MiSTer menu | Opens as from the script |
-| MGL chosen inside a normal core and inside an A0CD core (other Main) | "No rbf found!", as expected |
-| Disc at power-on: video DVD, data DVD with DivX, XviD and MKV | Start by themselves as before |
-| One Piece 1080p with jumps | Accelerator always on, 0 pictures lost by the FPGA |
+| Free-TV Italy (about 440 channels) and iptv-org Italy (about 410) lists | They open, groups and channels scroll, ◄► change channel |
+| Tune channels | Works: the channels that play remain, without duplicates |
+| H.264 channels 720p and 1080p at 25 and 30 fps (Boing, Food Network) | Accelerator on; Boing 0.3% and Food Network 0.6% of pictures not shown |
+| 720p channels at 50 fps (Canale 5, Italia 1) | Canale 5: 24.9 steady pictures per second, none late (before 16.5) |
+| Mediaset channels with (G) | They close now and then: the server replies "HTTP 451" (geo-block), not caused by MMC |
 
-Details in the [README](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#whats-new-in-version-463). What's new in 4.6.2 and earlier versions is in the [README](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#whats-new-in-version-462).
+Details in the [README](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#whats-new-in-version-47). What's new in 4.6.3 and earlier versions is in the [README](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#whats-new-in-version-463).
 
 **Thanks:** Umberto Parisi (rmonic79) of the Beceri Videoludici, whose work on [MiSTer CRT Adjust](https://github.com/rmonic79/MiSTer-CRT-Adjust) made CRT Adjust possible ([YouTube channel](https://youtube.com/@rmonic79_ibecerivideoludici)); Max Riptide for the many tests and suggestions; mad4gith for the ideas to improve MMC; FDA for the technical support and the help in closing timing on seed 12 of the FPGA core.
 
-**Install:** extract `MiSTer_MediaCenter.zip` to the root of the SD card: it holds everything MMC needs. Always update all files together (**from 4.6.2, 4.6.1 or 4.6:** start **Update_Mister_Media_Center** from the Scripts menu or extract the zip over the old files, then restart (the Main changed); `MiSTer.ini` and `mediacenter.ini` stay as they are; **from 4.0:** also delete the old script `/media/fat/Scripts/mediacenter.sh`, otherwise Scripts shows two entries): Main `MiSTer_MediaCenter` to `/media/fat/`, ARM player `mediacenter` and menu core `menu_mediacenter.rbf` to `/media/fat/linux/`, scripts `Mister_Media_Center.sh` and `Update_Mister_Media_Center.sh` to `/media/fat/Scripts/`, `libdvdcss.so.2` to `/media/fat/dvdcss/`, `Mister_Media_Center.mgl` to `/media/fat/_Utility/`, `MMC_MiSTer_ini.txt` to `/media/fat/` (MD5s as in the Italian table above). If you do not have the update script yet, download it once over ssh: `cd /media/fat/Scripts && curl -sSfL --cacert /etc/ssl/certs/cacert.pem -O https://raw.githubusercontent.com/bonna79/MiSTer_MediaCenter/main/Scripts/Update_Mister_Media_Center.sh` ([guide](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#installing-or-updating-with-the-script)). Copy the lines of `MMC_MiSTer_ini.txt` into `/media/fat/MiSTer.ini`. **Do not put `main=MiSTer_MediaCenter` in the `[MiSTer]` section: it goes only in `[menu]`.** **With `direct_video=1` (HDMI→VGA converters, external scalers such as RetroTINK) MMC does not use its own CRT output:** VGA gets the scaler's picture, CRT Adjust has no effect and the list may look enlarged or cut. For a 15 kHz CRT on the DB-15 analog output keep `direct_video=0` ([details](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#video-output-hdmi-and-15-khz-crt)). The [MiSTer Physical Disc](https://github.com/Anime0t4ku/Main_MiSTer_Physical_Disc/releases) Main, for game discs, is downloaded from its own project. Restart the MiSTer. Full guide in the [README](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#installation).
+**Install:** extract `MiSTer_MediaCenter.zip` to the root of the SD card: it holds everything MMC needs. Always update all files together (**from 4.6.3, 4.6.2, 4.6.1 or 4.6:** start **Update_Mister_Media_Center** from the Scripts menu or extract the zip over the old files, then restart (the Main changed); `MiSTer.ini` and `mediacenter.ini` stay as they are; **from 4.0:** also delete the old script `/media/fat/Scripts/mediacenter.sh`, otherwise Scripts shows two entries): Main `MiSTer_MediaCenter` to `/media/fat/`, ARM player `mediacenter` and menu core `menu_mediacenter.rbf` to `/media/fat/linux/`, scripts `Mister_Media_Center.sh` and `Update_Mister_Media_Center.sh` to `/media/fat/Scripts/`, `libdvdcss.so.2` to `/media/fat/dvdcss/`, `Mister_Media_Center.mgl` to `/media/fat/_Utility/`, `MMC_MiSTer_ini.txt` to `/media/fat/` (MD5s as in the Italian table above). If you do not have the update script yet, download it once over ssh: `cd /media/fat/Scripts && curl -sSfL --cacert /etc/ssl/certs/cacert.pem -O https://raw.githubusercontent.com/bonna79/MiSTer_MediaCenter/main/Scripts/Update_Mister_Media_Center.sh` ([guide](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#installing-or-updating-with-the-script)). Copy the lines of `MMC_MiSTer_ini.txt` into `/media/fat/MiSTer.ini`. **Do not put `main=MiSTer_MediaCenter` in the `[MiSTer]` section: it goes only in `[menu]`.** **With `direct_video=1` (HDMI→VGA converters, external scalers such as RetroTINK) MMC does not use its own CRT output:** VGA gets the scaler's picture, CRT Adjust has no effect and the list may look enlarged or cut. For a 15 kHz CRT on the DB-15 analog output keep `direct_video=0` ([details](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#video-output-hdmi-and-15-khz-crt)). The [MiSTer Physical Disc](https://github.com/Anime0t4ku/Main_MiSTer_Physical_Disc/releases) Main, for game discs, is downloaded from its own project. Restart the MiSTer. Full guide in the [README](https://github.com/bonna79/MiSTer_MediaCenter/blob/main/README_EN.md#installation).
 
 **Your feedback is very valuable:** write to me, even when everything works. If there are problems, open a report on [Issues](https://github.com/bonna79/MiSTer_MediaCenter/issues) with photos of the screen and the `/tmp/mediacenter.log`, `/tmp/mediacenter_main.log` and `/tmp/mediacenter_crt` files.

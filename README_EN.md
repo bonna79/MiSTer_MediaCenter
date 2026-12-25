@@ -2,7 +2,7 @@
 
 [Italiano](README.md) · **English**
 
-<p align="center"><img src="docs/mmc.png" alt="MiSTer Media Center Ver. 4.6.3 H264 Jellyfin Client 1080p: DVD, MP3, DivX, Video CD, Super Video CD, CD Audio" width="720"></p>
+<p align="center"><img src="docs/mmc.png" alt="MiSTer Media Center Ver. 4.7 H264 Jellyfin IPTV 1080p: DVD, MP3, DivX, Video CD, Super Video CD, CD Audio" width="720"></p>
 
 > This project was developed with the help of artificial intelligence: the code and the documentation were written with Claude, Anthropic's AI, and tested by rgm on a real MiSTer.
 
@@ -19,7 +19,7 @@ Both outputs work at the same time: the same video goes to the LCD TV over HDMI 
 
 The MiSTer's ARM processor reads and decodes discs and files. The FPGA handles the video output: it scales the picture for HDMI and generates the 15 kHz signal for the CRT.
 
-It reads from the USB optical drive, the SD card, USB sticks and network shares.
+It reads from the USB optical drive, the SD card, USB sticks and network shares, from a Jellyfin server and, since 4.7, live TV channels over the internet (IPTV).
 
 The package is made of these parts:
 
@@ -37,6 +37,35 @@ The package is made of these parts:
 The old `vcd_player` from the first versions is no longer needed: the Video CD player is inside `mediacenter`.
 
 The player's on-screen texts are in Italian unless you choose another menu language: English (from 4.6), Spanish, French or German (from 4.6.1), Japanese or Simplified Chinese (from 4.6.3).
+
+## What's new in version 4.7
+
+4.7 adds **live TV over the internet (IPTV)** from free channel lists, with **channel tuning** that keeps only the channels that play well, and a **new image**. The `MiSTer_MediaCenter` Main and the `mediacenter` player change; the `menu_mediacenter.rbf` menu core is the same as in 4.6.2.
+
+- **IPTV:** the new **IPTV** entry in the source list opens the M3U channel lists (`.m3u` and `.m3u8` files) that you put in the `/media/fat/IPTV` folder, or the addresses written in `mediacenter.ini`. Channels arrive over http and https. How to add the free lists and how to use it: see [IPTV](#iptv).
+  - An H.264 channel in 720p or 1080p uses the FPGA accelerator, like files do.
+  - If a channel has several qualities, MMC picks the best one up to 720 lines; if there is none, the lowest.
+  - ◄► go to the previous or next channel of the list, ▲▼ change the audio track.
+  - The IPTV texts are in all the menu languages: Italian, English, Spanish, French, German, Japanese and Chinese.
+- **Tune channels:** the first row of every list tries all the channels one by one, without showing them, and writes a new list with only the ones that play well, one per name (the most compatible). No more scrolling through thousands of rows with duplicate or dead channels.
+- **Channels at 50 pictures per second:** they play at a steady 25 pictures per second, without judder. Before, the skipped pictures were uneven.
+- **Separate network reading:** during a live channel the network is read on its own, up to 3 seconds ahead. When the network is late, the video no longer stutters.
+- **Main aligned with the official Main_MiSTer Release of December 3, 2026** (`Release 20261203`), with the official changes for the cores.
+- **Colour on composite and S-Video at 480i in the MMC menu:** with a `yc.txt` file holding the official menu line (`MENU_59.9i`), the MMC menu at 480i came out in black and white. Now the MMC Main does not apply `yc.txt` to its own menu.
+- **Audio track switch in files:** with ▲▼ the new track is now heard. Before, in some files, it stayed silent.
+- **New image** with the text Ver. 4.7 H264 Jellyfin IPTV.
+
+**Updating from 4.6.3:** run **Update_Mister_Media_Center** from the Scripts menu, or extract the 4.7 zip over the old files. The Main changes, so **restart the MiSTer** afterwards. `MiSTer.ini` and `mediacenter.ini` stay as they are.
+
+Tested on a real MiSTer from December 22 to 25, 2026, on a Sony Trinitron CRT (SCART RGB) and HDMI together:
+
+| Test | Result |
+| --- | --- |
+| Free-TV Italy (about 440 channels) and iptv-org Italy (about 410) lists | They open, groups and channels scroll, ◄► change channel |
+| Tune channels | Works: the channels that play remain, without duplicates |
+| H.264 channels 720p and 1080p at 25 and 30 fps (Boing, Food Network) | Accelerator on; Boing 0.3% and Food Network 0.6% of pictures not shown |
+| 720p channels at 50 fps (Canale 5, Italia 1) | Canale 5: 24.9 steady pictures per second, none late (before 16.5) |
+| Mediaset channels with (G) | They close now and then: the server replies "HTTP 451" (geo-block), not caused by MMC |
 
 ## What's new in version 4.6.3
 
@@ -502,6 +531,7 @@ Only this second start is needed: no MiSTer restart and no change to `MiSTer.ini
 | MP1, MP2, MP3, Ogg, Opus, FLAC, WAV and AAC music; MOD, XM, S3M, IT tracker modules (and MED, MTM, 669, OKT, STM...) | From **Scripts → Mister_Media_Center** | The tracks of a folder play one after the other, like an album |
 | Audio CDs (CD Extra too) and audio `.bin`/`.cue` images | Start by themselves in the `mediacenter` audio screen (or with the core set in `AUDIOCD=` or with [MiSTer Hi-Fi](https://github.com/Anime0t4ku/MiSTer_Hi-Fi)) | Tracks play with no gaps, names from CD-Text, ◄► track, L/R fast |
 | Movies, series and music from a [Jellyfin](https://jellyfin.org) server (for example on a Mac or PC) | From **Scripts → Mister_Media_Center → Jellyfin** | The original file arrives as it is: FPGA accelerator, CRT, audio screen, subtitles and audio tracks as for a file on the SD card; resumes where you left off |
+| Live TV channels over the internet (IPTV), from free M3U lists | From **Scripts → Mister_Media_Center → IPTV** (since 4.7) | Channel groups, ◄► previous/next channel, audio tracks, FPGA accelerator for 720p and 1080p, tuning that keeps only the channels that play well. See [IPTV](#iptv) |
 | PSX, Saturn, Mega CD, PC Engine CD… games | Start by themselves, with the `_Physical Disc Cores` | Handled by the Physical Disc Main |
 
 CD-Rs with DivX or MP3 files do not start by themselves: open them from **Scripts → Mister_Media_Center → Disco nel lettore**.
@@ -515,6 +545,56 @@ MMC connects to a [Jellyfin](https://jellyfin.org) server on the home network (t
 - **What is sent:** the original file, when MMC reads it (H.264 up to 1920x1080 8-bit, MPEG-2, DivX/Xvid, VC-1, with AC3, DTS, AAC, MP3, FLAC… audio). Only the formats MMC cannot read (HEVC/H.265, AV1, VP9, 10-bit H.264, 4K, TrueHD audio) are converted by the server to H.264 with AC3 audio: 1080p at 8 Mbit/s for video up to 25 frames per second, 720p at 6 Mbit/s for faster video (above 30 fps brought down to 30). Converting needs a reasonably powerful computer.
 - **The server:** to install and set it up, follow the [official Jellyfin documentation](https://jellyfin.org/docs/general/installation/), with the [Mac](https://jellyfin.org/docs/general/installation/macos) page. For conversion with the computer's graphics card see [Hardware Acceleration](https://jellyfin.org/docs/general/post-install/transcoding/hardware-acceleration/).
 - **Continue watching:** MMC tells Jellyfin where you stopped. Opening the title again asks whether to resume from there, and Jellyfin on the computer shows the same position.
+
+### IPTV
+
+MMC receives the TV channels that broadcasters stream live on the internet, from channel lists in **M3U** format. The **IPTV** entry appears in the source list as soon as there is at least one list.
+
+**Where the lists go:**
+
+- in the `/media/fat/IPTV` folder of the SD card: every `.m3u` or `.m3u8` file is a list;
+- or in `mediacenter.ini`, with files or http/https addresses separated by `;`, for example `MC_IPTV=https://example.com/list.m3u;/media/usb0/mine.m3u`. MMC downloads the list again every time you open it.
+
+**Free lists:** there are public lists with the channels that broadcasters stream free-to-air on the internet. Two widely used collections, for Italy:
+
+- [Free-TV/IPTV](https://github.com/Free-TV/IPTV), Italy list: `https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_italy.m3u8`
+- [iptv-org](https://github.com/iptv-org/iptv), Italian channels: `https://raw.githubusercontent.com/iptv-org/iptv/master/streams/it.m3u`
+
+There are lists for other countries too: change `italy` or `it` in the address, as the pages of the two projects explain. To put them on the SD card:
+
+- download the file with the browser on the computer (right click on the link, "Save link as") and copy it to the `IPTV` folder of the SD card;
+- or, connected to the MiSTer over ssh, download it directly:
+
+```sh
+mkdir -p /media/fat/IPTV && cd /media/fat/IPTV
+curl -sSfL --cacert /etc/ssl/certs/cacert.pem -o italia_freetv.m3u8 https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_italy.m3u8
+curl -sSfL --cacert /etc/ssl/certs/cacert.pem -o italia_iptvorg.m3u https://raw.githubusercontent.com/iptv-org/iptv/master/streams/it.m3u
+```
+
+- or write the addresses in `mediacenter.ini`, so the list is always the up-to-date one:
+
+```ini
+MC_IPTV=https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_italy.m3u8;https://raw.githubusercontent.com/iptv-org/iptv/master/streams/it.m3u
+```
+
+Use only lists of free, legal channels. Channels and their addresses change often: a channel that does not open today may come back tomorrow, and the list is updated by downloading it again.
+
+**How to use it:**
+
+- Pick the list. If the list splits the channels into groups (`group-title`), after **Tune channels** come **All channels**, the groups and at the bottom **Other channels** (those without a group). If there are no groups the channels appear right away.
+- Pick the channel with **A**. During the channel ◄► go to the previous or next channel, ▲▼ change the audio track, **B** returns to the list, **X** exits. Live there is no pause and no fast forward or rewind.
+- If a channel stops by itself, MMC reopens it up to 3 times in a row ("Reconnecting...").
+- A channel with several qualities is opened in the best one up to 720 lines: that is the most the MiSTer shows well, and 1080p at 50 pictures per second is too heavy. `MC_IPTV_MAX=576` (or `480`) picks a lighter quality; `MC_IPTV_MAX=0` removes the limit.
+- In the Free-TV lists, **(G)** after the name marks a channel blocked outside Italy (geo-blocked). These channels often close after a few seconds: the server replies "HTTP 451", even from Italy, and MMC can do nothing about it.
+- Links to YouTube and Twitch, and rtmp, rtsp or udp channels, are skipped: the player does not read them.
+
+**Tune channels:** it is the first row of every list. MMC tries every channel of the list one by one, without showing it (up to 12 seconds each, 3 at a time), and looks at how its video is made. The screen shows how many channels it has tried and how many are good. At the end it writes in `/media/fat/IPTV` a new list, **`<list name> (sintonizzati).m3u`**, which appears straight away among the lists. In the new list:
+
+- the channels that play well remain: those up to 30 pictures per second (H.264 in 720p and 1080p with the accelerator; up to 720x576, and up to 1280x720 like 960x540, on the ARM), H.264 720p at 50 pictures per second with the accelerator, and radios;
+- the channels that do not open are removed, along with HEVC (H.265) channels, 1080p at 50 pictures per second, 50 pictures per second without the accelerator and interlaced HD, which the MiSTer does not show well;
+- of the channels with the same name (for example "Rai 1" and "Rai 1 HD", or "Italia 1 (720p)" and "Italia 1 (1080p)") one remains, the most compatible: first 720p up to 30 pictures per second, then 1080p up to 30, then standard definition, then 720p at 50, and last the other sizes. On a tie the first in the list wins.
+
+Each channel downloads up to about 3 MB of video: with a large list, like the Free-TV one (435 channels), the traffic can reach about 1 GB. **B** stops the tuning and saves: the channels not yet tried stay in the new list, so nothing is lost. If you tune again, the new list replaces the previous one. With lists where almost all channels are on the same server, which often allows only one connection, MMC tries one channel at a time; `MC_IPTV_SCAN_THREADS=1`, `2` or `3` sets how many channels are tried together.
 
 ## Formats and recommended resolutions
 
@@ -661,6 +741,8 @@ cd /media/fat/Scripts && curl -sSfL --cacert /etc/ssl/certs/cacert.pem -O https:
 
 #### Updating by extracting the zip
 
+**Updating from 4.6.3 to 4.7:** with the script, or extract the 4.7 zip over the old files. The Main changes: then restart the MiSTer. For IPTV create the `/media/fat/IPTV` folder and put the lists in it (see [IPTV](#iptv)).
+
 **Updating from 4.6.2 to 4.6.3:** with the script, or extract the 4.6.3 zip over the old files. The Main changes: then restart the MiSTer.
 
 **Updating from 4.6.1 to 4.6.2:** with the script, or extract the 4.6.2 zip over the old files. The menu core changes: then restart the MiSTer.
@@ -766,6 +848,9 @@ MC_CRT_VPOS=2
 | `MC_SUB_LANG=it` | Preferred subtitle language for DVDs and files (same codes), `off` to turn them off |
 | `MC_JELLYFIN=http://192.168.0.10:8096` | Jellyfin server address, when MMC does not find it by itself. `MC_JELLYFIN=0` removes the Jellyfin entry |
 | `MC_JELLYFIN_USER=name`, `MC_JELLYFIN_PASS=password` | Sign in to Jellyfin with user and password instead of the Quick Connect code |
+| `MC_IPTV=https://.../list.m3u;/media/usb0/mine.m3u` | More IPTV lists, besides the files of the `/media/fat/IPTV` folder: files or http/https addresses separated by `;`. `MC_IPTV=0` removes the IPTV entry (since 4.7) |
+| `MC_IPTV_MAX=720` | Highest quality picked for IPTV channels that have more than one: 720 without the line, `576` or `480` for lighter channels, `0` no limit |
+| `MC_IPTV_SCAN_THREADS=3` | How many channels **Tune channels** tries together (1 to 3). Without the line 3, or 1 if almost all channels of the list are on the same server |
 
 The same settings can also be given as environment variables, like the test variables below.
 
@@ -784,6 +869,8 @@ Use the controller, with the MiSTer menu buttons.
 | L / R | | Rewind / fast forward |
 | Y | | DVD, Video CD and Super Video CD: disc menu |
 | X | Exits | Exits (confirm with A) |
+
+During an IPTV channel ◄► go to the previous or next channel of the list, ▲▼ change the audio track and **B** returns to the list; there is no pause and no fast forward or rewind.
 
 In a DVD menu the D-pad picks the button, **A** or **Start** confirms it and **Y** returns to the film. In a Video CD or Super Video CD menu ▲▼ pick the entry, **A** starts it and **Start** opens the default one.
 
@@ -828,9 +915,11 @@ During playback `mediacenter` sets the Linux framebuffer to the picture size wit
 
 The `.github/workflows/build.yml` workflow builds the Main and the player on every push with ARM GCC 10.2 (`arm-none-linux-gnueabihf`). A commit with `[release]` in its message, or a `v*` tag, publishes a release with the zip; the version number is in the `VERSION` file. The `.github/workflows/fpga.yml` workflow builds the menu core (`fpga/menu`) with Quartus 17.0.
 
-Locally, `make` builds the Main. `mediacenter` needs FFmpeg 6.1.2, libdvdread 6.1.3, libdvdnav 6.1.1 and libxmp 4.6.3, built statically for the ARM:
+Locally, `make` builds the Main. `mediacenter` needs FFmpeg 6.1.2, libdvdread 6.1.3, libdvdnav 6.1.1 and libxmp 4.6.3, built statically for the ARM, plus Mbed TLS 3.6.8 for IPTV https (built before FFmpeg, which then turns https on):
 
 ```sh
+git clone --depth 1 -b v3.6.8 --recurse-submodules --shallow-submodules https://github.com/Mbed-TLS/mbedtls.git mbedtls-src
+tools/mediacenter/build_mbedtls.sh mbedtls-src "$PWD/ffmpeg-arm"
 git clone --depth 1 -b n6.1.2 https://github.com/FFmpeg/FFmpeg.git ffmpeg-src
 tools/mediacenter/build_ffmpeg.sh ffmpeg-src ffmpeg-arm
 curl -fsSL https://download.videolan.org/pub/videolan/libdvdread/6.1.3/libdvdread-6.1.3.tar.bz2 | tar -xj
@@ -850,4 +939,4 @@ make mediacenter FFMPEG=$PWD/ffmpeg-arm DVDNAV=$PWD/dvdnav-arm XMP=$PWD/xmp-arm
 
 ## Origin and license
 
-MiSTer MediaCenter derives from [Main_MiSTer](https://github.com/MiSTer-devel/Main_MiSTer), the MiSTer menu core and Anime0t4ku's Physical Disc support for physical discs. It uses FFmpeg, libdvdread, libdvdnav and libxmp. The Japanese and Chinese characters of the menus are drawn from the Noto Sans CJK font (SIL Open Font License 1.1). It is distributed under the GPL-3.0 license, like the projects it derives from: see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+MiSTer MediaCenter derives from [Main_MiSTer](https://github.com/MiSTer-devel/Main_MiSTer), the MiSTer menu core and Anime0t4ku's Physical Disc support for physical discs. It uses FFmpeg, libdvdread, libdvdnav, libxmp and, for IPTV channels over https, Mbed TLS (Apache-2.0 license). The Japanese and Chinese characters of the menus are drawn from the Noto Sans CJK font (SIL Open Font License 1.1). It is distributed under the GPL-3.0 license, like the projects it derives from: see [LICENSE](LICENSE) and [NOTICE](NOTICE).

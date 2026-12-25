@@ -20,6 +20,12 @@ The mediacenter player contains libxmp 4.6.3 (MIT licence, Copyright (C)
 Claudio Matsuoka and Hipolito Carraro Jr), which plays the tracker modules.
 https://xmp.sourceforge.net
 
+The mediacenter player contains Mbed TLS 3.6.8 (Apache License 2.0,
+Copyright The Mbed TLS Contributors), linked into FFmpeg for https: the IPTV
+channel lists and streams. FFmpeg is therefore built with --enable-version3
+(LGPL-3.0); the player is GPL-3.0, which both licences allow.
+https://github.com/Mbed-TLS/mbedtls
+
 The Japanese and Simplified Chinese characters of the menus
 (tools/vcd_player/vcd_font_cjk.h) are bitmaps drawn from Noto Sans CJK
 (SIL Open Font License 1.1, Copyright 2014-2021 Adobe), made by
