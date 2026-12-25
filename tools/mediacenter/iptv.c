@@ -531,7 +531,9 @@ static int iptv_max_h(void)
 	const char *e = getenv("MC_IPTV_MAX");
 	if (!e || !*e) return 720;
 	int h = atoi(e);
-	return h > 0 ? h : 0;
+	// 0: any height. Still above 0, as media_max_h > 0 is what marks a
+	// channel for the player (variants, read ahead, 50 fps at 25...)
+	return h > 0 ? h : 100000;
 }
 
 // Plays channel ids[*pos]: ids are the positions in iptv_ch of the n

@@ -6,7 +6,7 @@
 
 **Novità della 4.7:**
 
-- **IPTV:** la nuova voce **IPTV** nell'elenco delle sorgenti apre le liste di canali M3U (`.m3u`, `.m3u8`) messe nella cartella `/media/fat/IPTV` o scritte in `mediacenter.ini` (`MC_IPTV=`). Funziona con le liste gratuite come [Free-TV/IPTV](https://github.com/Free-TV/IPTV) e [iptv-org](https://github.com/iptv-org/iptv). I canali H.264 in 720p e 1080p usano l'acceleratore FPGA; ◄► cambiano canale, ▲▼ la traccia audio. Le scritte dell'IPTV sono in tutte le 7 lingue del menu.
+- **IPTV:** la nuova voce **IPTV** nell'elenco delle sorgenti apre le liste di canali M3U (`.m3u`, `.m3u8`) messe nella cartella `/media/fat/IPTV` o scritte in `mediacenter.ini` (`MC_IPTV=`). Funziona con le liste gratuite come [Free-TV/IPTV](https://github.com/Free-TV/IPTV) e [iptv-org](https://github.com/iptv-org/iptv). I canali H.264 progressivi in 720p e 1080p usano l'acceleratore FPGA; ◄► cambiano canale, ▲▼ la traccia audio. Menu e comandi dell'IPTV sono in tutte le 7 lingue del menu.
 - **Sintonizza canali:** la prima riga di ogni lista prova tutti i canali e scrive una nuova lista, `<nome> (sintonizzati).m3u`, con solo quelli che si vedono bene, uno per nome.
 - **Canali a 50 immagini al secondo** mostrati a 25 regolari, e **lettura della rete separata** (fino a 3 secondi avanti): niente più scatti quando la rete ritarda.
 - **Main allineato alla Release ufficiale 20261203** di Main_MiSTer e **colore in composito/S-Video a 480i** nel menu di MMC (il Main non applica più `yc.txt` al proprio menu).
@@ -63,12 +63,12 @@ Copia in `/media/fat/MiSTer.ini` le righe di `MMC_MiSTer_ini.txt`: `vga_scaler=0
 
 **What's new in 4.7:**
 
-- **IPTV:** the new **IPTV** entry in the source list opens the M3U channel lists (`.m3u`, `.m3u8`) put in the `/media/fat/IPTV` folder or written in `mediacenter.ini` (`MC_IPTV=`). It works with free lists such as [Free-TV/IPTV](https://github.com/Free-TV/IPTV) and [iptv-org](https://github.com/iptv-org/iptv). H.264 channels in 720p and 1080p use the FPGA accelerator; ◄► change channel, ▲▼ the audio track. The IPTV texts are in all 7 menu languages.
+- **IPTV:** the new **IPTV** entry in the source list opens the M3U channel lists (`.m3u`, `.m3u8`) put in the `/media/fat/IPTV` folder or written in `mediacenter.ini` (`MC_IPTV=`). It works with free lists such as [Free-TV/IPTV](https://github.com/Free-TV/IPTV) and [iptv-org](https://github.com/iptv-org/iptv). Progressive H.264 channels in 720p and 1080p use the FPGA accelerator; ◄► change channel, ▲▼ the audio track. The IPTV menus and controls are in all 7 menu languages.
 - **Tune channels:** the first row of every list tries all the channels and writes a new list, `<name> (sintonizzati).m3u`, with only the ones that play well, one per name.
 - **Channels at 50 pictures per second** shown at a steady 25, and **separate network reading** (up to 3 seconds ahead): no more stutter when the network is late.
 - **Main aligned with the official Release 20261203** of Main_MiSTer and **colour on composite/S-Video at 480i** in the MMC menu (the Main no longer applies `yc.txt` to its own menu).
 - **Audio track switch in files:** the new track is now heard (before, in some files, it stayed silent).
-- **New picture** reading Ver. 4.7 H264 Jellyfin IPTV.
+- **New image** with the text Ver. 4.7 H264 Jellyfin IPTV.
 
 The `MiSTer_MediaCenter` Main and the `mediacenter` player change; the menu core `menu_mediacenter.rbf` is the same as in 4.6.2. **Restart the MiSTer after updating**, because the Main changes.
 
@@ -76,7 +76,7 @@ The `MiSTer_MediaCenter` Main and the `mediacenter` player change; the menu core
 
 **Complete documentation (PDF):** [English](https://github.com/bonna79/MiSTer_MediaCenter/releases/download/v4.7/MMC_4.7_documentation_complete_EN.pdf) · [italiano](https://github.com/bonna79/MiSTer_MediaCenter/releases/download/v4.7/MMC_4.7_documentazione_completa_IT.pdf). The PDFs are also in the [docs](https://github.com/bonna79/MiSTer_MediaCenter/tree/main/docs) folder.
 
-Tested on a real MiSTer from 22 to 25 December 2026, on a Sony Trinitron CRT (SCART RGB) and HDMI together:
+Tested on a real MiSTer from December 22 to 25, 2026, on a Sony Trinitron CRT (SCART RGB) and HDMI together:
 
 | Test | Result |
 | --- | --- |

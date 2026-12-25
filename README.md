@@ -19,7 +19,7 @@ Le due uscite funzionano insieme: lo stesso video va al televisore LCD in HDMI e
 
 Il processore ARM del MiSTer legge e decodifica dischi e file. L'FPGA si occupa dell'uscita video: ingrandisce l'immagine per l'HDMI e genera il segnale a 15 kHz per il CRT.
 
-Legge dal lettore ottico USB, dalla scheda SD, dalle chiavette USB e dalle cartelle di rete, da un server Jellyfin e, dalla 4.7, i canali TV in diretta via internet (IPTV).
+Legge dal lettore ottico USB, dalla scheda SD, dalle chiavette USB e dalle cartelle di rete e da un server Jellyfin; dalla 4.7 riceve anche i canali TV in diretta via internet (IPTV).
 
 Il pacchetto è formato da queste parti:
 
@@ -41,19 +41,19 @@ Il vecchio `vcd_player` delle prime versioni non serve più: il lettore Video CD
 La 4.7 aggiunge la **TV in diretta via internet (IPTV)** da liste di canali gratuite, con la **sintonizzazione** che tiene solo i canali che si vedono bene, e una **nuova immagine**. Cambiano il Main `MiSTer_MediaCenter` e il lettore `mediacenter`; il core del menu `menu_mediacenter.rbf` è lo stesso della 4.6.2.
 
 - **IPTV:** la nuova voce **IPTV** nell'elenco delle sorgenti apre le liste di canali M3U (file `.m3u` e `.m3u8`) che metti nella cartella `/media/fat/IPTV`, oppure gli indirizzi scritti in `mediacenter.ini`. I canali arrivano in http e https. Come aggiungere le liste gratuite e come si usa: vedi [IPTV](#iptv).
-  - Un canale H.264 in 720p o 1080p usa l'acceleratore FPGA, come i file.
+  - Un canale H.264 progressivo in 720p o 1080p usa l'acceleratore FPGA, come i file.
   - Se un canale ha più qualità, MMC sceglie la migliore fino a 720 righe; se non c'è, la più bassa.
   - ◄► passano al canale precedente o successivo della lista, ▲▼ cambiano la traccia audio.
-  - Le scritte dell'IPTV sono in tutte le lingue del menu: italiano, inglese, spagnolo, francese, tedesco, giapponese e cinese.
-- **Sintonizza canali:** la prima riga di ogni lista prova uno per uno tutti i canali, senza mostrarli, e scrive una nuova lista con solo quelli che si vedono bene, uno per nome (il più compatibile). Così non si scorrono migliaia di righe con canali doppi o spenti.
+  - I menu e i comandi dell'IPTV sono in tutte le lingue del menu: italiano, inglese, spagnolo, francese, tedesco, giapponese e cinese.
+- **Sintonizza canali:** la prima riga di ogni lista prova tutti i canali, senza mostrarli, e scrive una nuova lista con solo quelli che si vedono bene, uno per nome (il più compatibile). Così non si scorrono migliaia di righe con canali doppi o spenti.
 - **Canali a 50 immagini al secondo:** si vedono a 25 immagini al secondo regolari, senza scatti. Prima le immagini saltate erano irregolari.
-- **Lettura della rete separata:** durante un canale in diretta la rete viene letta a parte, fino a 3 secondi avanti. Quando la rete ritarda, il video non si ferma più a scatti.
+- **Lettura della rete separata:** durante un canale in diretta la rete viene letta a parte, fino a 3 secondi avanti. Quando la rete ritarda per poco, il video non si ferma più a scatti.
 - **Main allineato alla Release ufficiale di Main_MiSTer del 3 dicembre 2026** (`Release 20261203`), con le novità ufficiali per i core.
 - **Colore in composito e S-Video a 480i nel menu di MMC:** con un file `yc.txt` che conteneva la riga del menu ufficiale (`MENU_59.9i`), il menu di MMC a 480i usciva in bianco e nero. Ora il Main di MMC non applica `yc.txt` al proprio menu.
 - **Cambio della traccia audio nei file:** con ▲▼ la nuova traccia ora si sente. Prima, in alcuni file, restava muta.
 - **Nuova immagine** con la scritta Ver. 4.7 H264 Jellyfin IPTV.
 
-**Aggiornare dalla 4.6.3:** lancia **Update_Mister_Media_Center** dal menu Scripts, oppure estrai lo zip della 4.7 sopra i file vecchi. Cambia il Main, quindi poi **riavvia il MiSTer**. `MiSTer.ini` e `mediacenter.ini` restano come sono.
+**Aggiornare dalla 4.6.3:** lancia **Update_Mister_Media_Center** dal menu Scripts, oppure estrai lo zip della 4.7 sopra i file vecchi. Cambia il Main, quindi **riavvia il MiSTer**. `MiSTer.ini` e `mediacenter.ini` restano come sono.
 
 Provata su un MiSTer vero dal 22 al 25 dicembre 2026, su CRT Sony Trinitron (SCART RGB) e HDMI insieme:
 
@@ -546,12 +546,12 @@ MMC si collega a un server [Jellyfin](https://jellyfin.org) della rete di casa, 
 
 ### IPTV
 
-MMC riceve i canali TV che le emittenti trasmettono in diretta su internet, dalle liste di canali in formato **M3U**. La voce **IPTV** compare nell'elenco delle sorgenti appena c'è almeno una lista.
+MMC riceve i canali TV che le emittenti trasmettono in diretta su internet, dalle liste di canali in formato **M3U**. La voce **IPTV** compare nell'elenco delle sorgenti appena c'è almeno una lista (con `MC_IPTV=0` nel `mediacenter.ini` non compare mai).
 
 **Dove vanno le liste:**
 
 - nella cartella `/media/fat/IPTV` della SD: ogni file `.m3u` o `.m3u8` è una lista;
-- oppure in `mediacenter.ini`, con file o indirizzi http/https separati da `;`, per esempio `MC_IPTV=https://esempio.it/lista.m3u;/media/usb0/mia.m3u`. MMC scarica di nuovo la lista ogni volta che la apri.
+- oppure in `mediacenter.ini`, con file o indirizzi http/https separati da `;`, per esempio `MC_IPTV=https://esempio.it/lista.m3u;/media/usb0/mia.m3u`. MMC scarica di nuovo la lista ogni volta che la apri. Una riga del `mediacenter.ini` può essere lunga al massimo 255 caratteri: bastano due indirizzi come quelli qui sotto; per averne di più scarica le liste nella cartella.
 
 **Liste gratuite:** si trovano liste pubbliche con i canali che le emittenti trasmettono gratis e in chiaro su internet. Due raccolte molto usate, per l'Italia:
 
@@ -579,20 +579,21 @@ Usa solo liste di canali gratuiti e legali. I canali e i loro indirizzi cambiano
 
 **Come si usa:**
 
-- Scegli la lista. Se la lista divide i canali in gruppi (`group-title`), dopo **Sintonizza canali** compaiono **Tutti i canali**, i gruppi e in fondo **Altri canali** (quelli senza gruppo). Se non ci sono gruppi compaiono subito i canali.
-- Scegli il canale con **A**. Durante il canale ◄► passano al canale precedente o successivo, ▲▼ cambiano la traccia audio, **B** torna alla lista, **X** esce. In diretta non ci sono pausa né avanti e indietro.
+- Scegli la lista. Se la lista divide i canali in due o più gruppi (`group-title`), dopo **Sintonizza canali** compaiono **Tutti i canali**, i gruppi e in fondo **Altri canali** (quelli senza gruppo). Con un solo gruppo o nessuno compaiono subito i canali: è il caso delle due liste qui sopra.
+- Scegli il canale con **A**. Mentre guardi un canale ◄► passano al canale precedente o successivo dello stesso elenco, ▲▼ cambiano la traccia audio, **B** torna alla lista, **X** esce. In diretta non ci sono né la pausa né l'avanti e indietro veloce.
 - Se un canale si interrompe da solo, MMC lo riapre fino a 3 volte di seguito ("Riconnessione...").
 - Un canale con più qualità viene aperto nella migliore fino a 720 righe: è il massimo che il MiSTer mostra bene, e il 1080p a 50 immagini al secondo è troppo pesante. `MC_IPTV_MAX=576` (o `480`) sceglie una qualità più leggera; `MC_IPTV_MAX=0` toglie il limite.
-- Nelle liste Free-TV, **(G)** dopo il nome indica un canale bloccato fuori dall'Italia (geo-blocked). Questi canali spesso si chiudono dopo pochi secondi: il server risponde "HTTP 451", anche dall'Italia, e MMC non può farci niente.
+- Nelle liste Free-TV, **(G)** dopo il nome indica un canale bloccato fuori dall'Italia (geo-blocked). Il server di questi canali a volte rifiuta il video anche in Italia (risponde "HTTP 451"): il canale si chiude a tratti, e MMC non può farci niente.
 - I link a YouTube e Twitch, e i canali rtmp, rtsp o udp, vengono saltati: il lettore non li legge.
+- I certificati dei siti https non vengono controllati (sul MiSTer manca l'elenco delle autorità), come fa la maggior parte dei lettori IPTV.
 
-**Sintonizza canali:** è la prima riga di ogni lista. MMC prova uno per uno tutti i canali della lista, senza mostrarli (fino a 12 secondi ciascuno, 3 alla volta), e guarda come è fatto il video di ognuno. Lo schermo mostra quanti canali ha provato e quanti vanno bene. Alla fine scrive in `/media/fat/IPTV` una nuova lista, **`<nome della lista> (sintonizzati).m3u`**, che compare subito nell'elenco delle liste. Nella nuova lista:
+**Sintonizza canali:** è la prima riga di ogni lista. MMC prova tutti i canali della lista, senza mostrarli (fino a 12 secondi ciascuno, 3 alla volta), e guarda come è fatto il video di ognuno. Lo schermo mostra quanti canali ha provato e quanti vanno bene. Alla fine scrive in `/media/fat/IPTV` una nuova lista, **`<nome della lista> (sintonizzati).m3u`**, che compare nell'elenco delle liste (se prima avevi una sola lista, torna alle sorgenti e riapri **IPTV**). Nella nuova lista:
 
-- restano i canali che si vedono bene: quelli fino a 30 immagini al secondo (H.264 in 720p e 1080p con l'acceleratore; fino a 720x576, e fino a 1280x720 come il 960x540, sull'ARM), i 720p H.264 a 50 immagini al secondo con l'acceleratore, e le radio;
-- vengono tolti i canali che non si aprono, quelli in HEVC (H.265), i 1080p a 50 immagini al secondo, i 50 immagini al secondo senza acceleratore e gli HD interlacciati, che il MiSTer non mostra bene;
+- restano i canali che si vedono bene: quelli fino a 30 immagini al secondo (H.264 in 720p e 1080p con l'acceleratore; sull'ARM, senza acceleratore, fino a 720x576 oppure progressivi fino a 1280x720 punti, come il 960x540), i 720p H.264 a 50 immagini al secondo con l'acceleratore, e le radio;
+- vengono tolti i canali che non si aprono, quelli in HEVC (H.265), i 1080p a 50 immagini al secondo, i 50 immagini al secondo senza acceleratore, gli HD interlacciati e gli altri canali troppo grandi per l'ARM, che il MiSTer non mostra bene;
 - dei canali con lo stesso nome (per esempio "Rai 1" e "Rai 1 HD", o "Italia 1 (720p)" e "Italia 1 (1080p)") ne resta uno, il più compatibile: prima il 720p fino a 30 immagini al secondo, poi il 1080p fino a 30, poi la definizione standard, poi il 720p a 50, infine le altre misure. A parità vince il primo della lista.
 
-Ogni canale scarica fino a circa 3 MB di video: con una lista grande, come quella di Free-TV (435 canali), il traffico può arrivare a circa 1 GB. **B** ferma la sintonizzazione e salva: i canali non ancora provati restano nella nuova lista, così non si perde niente. Se rifai la sintonizzazione, la nuova lista sostituisce la precedente. Con le liste dove quasi tutti i canali stanno sullo stesso server, che spesso permette una sola connessione, MMC prova un canale alla volta; `MC_IPTV_SCAN_THREADS=1`, `2` o `3` sceglie quanti canali provare insieme.
+Ogni canale scarica fino a circa 3 MB di video: con una lista grande, come quella di Free-TV (circa 440 canali), il traffico può superare 1 GB. **B** ferma la sintonizzazione e salva: i canali non ancora provati restano nella nuova lista (anche qui uno per nome), così non si perde niente. La lista si scrive solo se almeno un canale funziona: se lo fermi prima, o se nessun canale va, non viene scritto niente. Se rifai la sintonizzazione, la nuova lista sostituisce la precedente. Con le liste dove quasi tutti i canali stanno sullo stesso server, che spesso permette una sola connessione, MMC prova un canale alla volta; `MC_IPTV_SCAN_THREADS=1`, `2` o `3` sceglie quanti canali provare insieme.
 
 ## Formati e risoluzioni consigliate
 
@@ -848,7 +849,7 @@ MC_CRT_VPOS=2
 | `MC_JELLYFIN_USER=nome`, `MC_JELLYFIN_PASS=password` | Accesso a Jellyfin con utente e password invece del codice Quick Connect |
 | `MC_IPTV=https://.../lista.m3u;/media/usb0/mia.m3u` | Liste IPTV in più, oltre ai file della cartella `/media/fat/IPTV`: file o indirizzi http/https separati da `;`. `MC_IPTV=0` toglie la voce IPTV (dalla 4.7) |
 | `MC_IPTV_MAX=720` | Altezza massima della qualità scelta per i canali IPTV che ne hanno più di una: 720 se manca la riga, `576` o `480` per canali più leggeri, `0` nessun limite |
-| `MC_IPTV_SCAN_THREADS=3` | Quanti canali prova insieme **Sintonizza canali** (da 1 a 3). Senza la riga 3, oppure 1 se quasi tutti i canali della lista stanno sullo stesso server |
+| `MC_IPTV_SCAN_THREADS=3` | Quanti canali prova insieme **Sintonizza canali** (da 1 a 3). Senza la riga: 3, oppure 1 se quasi tutti i canali della lista stanno sullo stesso server |
 
 Le stesse impostazioni si possono dare anche come variabili d'ambiente, come quelle per i test qui sotto.
 
@@ -868,7 +869,7 @@ Si usa il controller, con i tasti del menu del MiSTer.
 | Y | | DVD, Video CD e Super Video CD: menu del disco |
 | X | Esce | Esce (conferma con A) |
 
-Durante un canale IPTV ◄► passano al canale precedente o successivo della lista, ▲▼ cambiano la traccia audio e **B** torna alla lista; non ci sono pausa né avanti e indietro.
+Durante un canale IPTV ◄► passano al canale precedente o successivo della lista, ▲▼ cambiano la traccia audio e **B** torna alla lista; in diretta non ci sono né la pausa né l'avanti e indietro veloce.
 
 Nel menu di un DVD la croce sceglie il pulsante, **A** o **Start** lo conferma e **Y** torna al film. Nel menu di un Video CD o di un Super Video CD le frecce ▲▼ scelgono la voce, **A** la avvia e **Start** apre quella predefinita.
 
