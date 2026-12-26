@@ -39,12 +39,12 @@ Cosa scrive nel rapporto:
    - `--`: solo un'informazione.
 
    Se le righe sono tagliate o spariscono subito, non importa: sono tutte anche nel rapporto.
-4. Il rapporto completo è in `/media/fat/MMC_diagnostica/MMC_diagnostica_<data>_<ora>.txt`. Se la SD non si può scrivere, va in `/tmp` (`/tmp/MMC_diagnostica_<data>_<ora>.txt`; lo script scrive il percorso alla fine): in questo caso copialo prima di spegnere, perché un riavvio lo cancella, con `scp root@INDIRIZZO_DEL_MISTER:/tmp/MMC_diagnostica_*.txt .`
+4. Il rapporto completo è in `/media/fat/MMC_diagnostica/MMC_diagnostica_<data>_<ora>.txt`. Se la SD non si può scrivere, va in `/tmp` (`/tmp/MMC_diagnostica_<data>_<ora>.txt`; lo script scrive il percorso alla fine): in questo caso copialo prima di spegnere, perché un riavvio lo cancella, con `scp 'root@INDIRIZZO_DEL_MISTER:/tmp/MMC_diagnostica_*.txt' .`
 5. Copialo sul computer:
    - togli la SD (a MiSTer spento, quando hai finito) e aprila sul computer: la cartella è `MMC_diagnostica`;
    - oppure dal terminale del computer, con il MiSTer acceso (metti l'indirizzo del tuo MiSTer; la password normale di `root` è `1`):
      ```sh
-     scp root@INDIRIZZO_DEL_MISTER:/media/fat/MMC_diagnostica/*.txt .
+     scp 'root@INDIRIZZO_DEL_MISTER:/media/fat/MMC_diagnostica/*.txt' .
      ```
 6. Apri una segnalazione nella pagina [Issues](https://github.com/bonna79/MiSTer_MediaCenter/issues), allega il rapporto e aggiungi le informazioni della sezione 4.
 

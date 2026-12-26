@@ -39,12 +39,12 @@ What goes into the diagnostic report:
    - `--`: just information.
 
    If the lines are cut or disappear quickly, it does not matter: they are all in the report too.
-4. The full report is in `/media/fat/MMC_diagnostica/MMC_diagnostica_<date>_<time>.txt`. If the SD card cannot be written, it goes to `/tmp` (`/tmp/MMC_diagnostica_<date>_<time>.txt`; the script shows the path at the end): in that case copy it before switching off, because a restart erases it, with `scp root@MISTER_ADDRESS:/tmp/MMC_diagnostica_*.txt .`
+4. The full report is in `/media/fat/MMC_diagnostica/MMC_diagnostica_<date>_<time>.txt`. If the SD card cannot be written, it goes to `/tmp` (`/tmp/MMC_diagnostica_<date>_<time>.txt`; the script shows the path at the end): in that case copy it before switching off, because a restart erases it, with `scp 'root@MISTER_ADDRESS:/tmp/MMC_diagnostica_*.txt' .`
 5. Copy it to your computer:
    - take out the SD card (with the MiSTer off, when you are done) and open it on the computer: the folder is `MMC_diagnostica`;
    - or, from a terminal on the computer with the MiSTer on (use your MiSTer's address; the default `root` password is `1`):
      ```sh
-     scp root@MISTER_ADDRESS:/media/fat/MMC_diagnostica/*.txt .
+     scp 'root@MISTER_ADDRESS:/media/fat/MMC_diagnostica/*.txt' .
      ```
 6. Open an issue on the [Issues](https://github.com/bonna79/MiSTer_MediaCenter/issues) page, attach the report and add the information in section 4.
 
