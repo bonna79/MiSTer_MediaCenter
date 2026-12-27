@@ -103,6 +103,7 @@ rel_main() {
     eb6e97a3a906a8ce4d172bb913a27d69) echo 4.5 ;; bc95274c5f16ceaa0f8e6dc920724897) echo 4.6 ;;
     707f1755cf905c3698cfee8f308556d4) echo 4.6.1 ;; 168953fa87c9b2dc7c82f38d0f79c358) echo 4.6.2 ;;
     c3338179191f18996e9823c3e8901f5d) echo 4.6.3 ;; 46320ac2aeb6966b84fa8ed46f8231ea) echo 4.7 ;;
+    d96348716655e5b8a5ccf2500f347d4e) echo 4.7.1 ;;
     # @REL_MAIN@ (the release build writes this release here)
   esac
 }
@@ -113,6 +114,7 @@ rel_player() {
     c46efb131ba5947eaced0a9c08c89de6) echo 4.5 ;; 794d2af514165c55b403bda16ffb8733) echo 4.6 ;;
     75540c37c576ec8273679dbc48349f5f) echo 4.6.1 ;; 9471edda259c7f16cf19dd51cf22a272) echo 4.6.2 ;;
     44cb7100cda65f2d101e94761d12b38f) echo 4.6.3 ;; 5b9b4c52850c9e4a25c13f067514f509) echo 4.7 ;;
+    db84fd4c229e319b732ca4067b67487c) echo 4.7.1 ;;
     # @REL_PLAYER@ (the release build writes this release here)
   esac
 }
