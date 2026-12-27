@@ -10,7 +10,7 @@ I registri (log) del lettore e del Main stanno in memoria, nella cartella `/tmp`
 
 ## 2. A cosa serve lo script
 
-`Diagnostica_Mister_Media_Center.sh` (lo stesso script in inglese è `Diagnostics_Mister_Media_Center.sh`) raccoglie in un solo file di testo tutto quello che serve per capire il problema, e controlla da solo gli errori di configurazione che abbiamo già visto più volte. Non cambia niente sul MiSTer e non manda niente su internet: scrive solo un file sulla SD.
+`Diagnostica_Mister_Media_Center.sh` (lo stesso script in inglese è `Diagnostics_Mister_Media_Center.sh`) raccoglie in un solo file di testo tutto quello che serve per capire il problema, e controlla da solo gli errori di configurazione che abbiamo già visto più volte. Non cambia niente sul MiSTer e non manda il rapporto su internet: scrive solo un file sulla SD.
 
 Cosa scrive nel rapporto:
 
@@ -27,7 +27,7 @@ Cosa scrive nel rapporto:
 - **Dispositivi e sistema:** lettore ottico USB, dispositivi USB, unità montate, spazio libero sulla SD, rete e internet, ora del sistema, memoria, gli ultimi messaggi del sistema (dmesg) su USB, dischi e rete.
 - **Log:** le ultime righe di `/tmp/mediacenter.log` (il lettore), `/tmp/mediacenter_main.log` (il Main) e `/tmp/Update_Mister_Media_Center.log` (l'aggiornamento), e la misura dell'uscita in `/tmp/mediacenter_crt`.
 
-**Privacy:** nel rapporto le password, le chiavi, i codici, i nomi dell'utente e del server Jellyfin, i nomi delle cartelle di rete e del Wi-Fi, gli indirizzi e-mail, i numeri di serie dei dispositivi USB e gli indirizzi delle schede di rete (MAC) sono nascosti con `***`. Negli indirizzi sono nascosti il nome utente e la password scritti prima di `@`, le cartelle tra il nome del server e l'ultima parte (dove le liste IPTV a pagamento mettono nome utente e password, per esempio `http://server/live/UTENTE/PASSWORD/123.ts`) e la parte dopo `?`. La chiave di accesso a Jellyfin non viene mai copiata. Restano visibili i nomi dei file e dei titoli riprodotti, delle liste e dei canali IPTV, e l'indirizzo dei server, perché servono a capire il problema: rileggi il file prima di pubblicarlo.
+**Privacy:** nel rapporto le password, le chiavi, i codici, i nomi dell'utente e del server Jellyfin, i nomi delle cartelle di rete e del Wi-Fi, gli indirizzi e-mail, i numeri di serie dei dispositivi USB e gli indirizzi delle schede di rete (MAC) sono nascosti con `***`. Negli indirizzi sono nascosti il nome utente e la password scritti prima di `@`, le cartelle tra il nome del server e l'ultima parte (dove le liste IPTV a pagamento mettono nome utente e password, per esempio `http://server/live/UTENTE/PASSWORD/123.ts`) e la parte dopo `?`. La chiave di accesso a Jellyfin non viene mai copiata. Restano visibili i nomi e i percorsi dei file riprodotti (comprese le cartelle), i titoli, i nomi delle liste e dei canali IPTV, e l'indirizzo dei server, perché servono a capire il problema: rileggi il file prima di pubblicarlo.
 
 ## 3. Come si usa
 
@@ -35,7 +35,7 @@ Cosa scrive nel rapporto:
 2. Torna al menu del MiSTer, apri **Scripts** e lancia **Diagnostica_Mister_Media_Center**. Dura qualche secondo. Alla fine, se compare "Press any key to continue", premi un tasto per tornare al menu.
 3. Sullo schermo leggi il riassunto. Ogni riga comincia con:
    - `OK`: va bene;
-   - `!!`: avviso, c'è qualcosa da controllare e la riga dice cosa fare;
+   - `!!`: avviso, c'è qualcosa da controllare e spesso la riga dice cosa fare;
    - `--`: solo un'informazione.
 
    Se le righe sono tagliate o spariscono subito, non importa: sono tutte anche nel rapporto.

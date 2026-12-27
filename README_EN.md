@@ -39,6 +39,24 @@ The old `vcd_player` from the first versions is no longer needed: the Video CD p
 
 The player's on-screen texts are in Italian unless you choose another menu language: English (from 4.6), Spanish, French or German (from 4.6.1), Japanese or Simplified Chinese (from 4.6.3).
 
+## What's new in version 4.7.1
+
+4.7.1 adds **diagnostics**: a script that, when something goes wrong, gathers in one file everything needed to understand the problem, and a guide that explains how to use it. MMC has the same functions as 4.7: the `MiSTer_MediaCenter` Main and the `mediacenter` player are rebuilt without changes (the build number and the date change) and the `menu_mediacenter.rbf` menu core is the same as in 4.6.2.
+
+- **Diagnostics script:** the Scripts menu has **Diagnostics_Mister_Media_Center** (in English) and **Diagnostica_Mister_Media_Center** (the same script in Italian). The script:
+  - recognises the version of the Main, the player and the menu core, and says if files of different versions are mixed;
+  - checks `MiSTer.ini` for the most common configuration mistakes and includes the lines of `mediacenter.ini`;
+  - says whether VGA carries a **15 kHz** signal (CRT TV), a **31 kHz** one (VGA monitor) or the scaler's picture;
+  - checks the optical drive, USB devices, free space on the SD card, network and internet, and adds the last lines of the logs.
+- **Report to attach to problem reports:** it is a text file in `/media/fat/MMC_diagnostics` (`/media/fat/MMC_diagnostica` with the Italian script). The script does not change the settings and does not send the report over the internet. Passwords, keys, codes, user names (also inside the addresses of paid IPTV lists) and serial numbers are hidden with `***`; file titles and paths, channel names and server addresses stay visible: read the file before publishing it.
+- **Troubleshooting guide:** in [English](docs/TROUBLESHOOTING_GUIDE_EN.md) and in [Italian](docs/GUIDA_DIAGNOSTICA_IT.md), with what to write about the connections and devices used and the fixes for the most common problems. The PDF documentation has a page about it too.
+
+**How to use it:** right after the problem, **without restarting**, run the script from the Scripts menu, then attach the report to a problem report (see [Reporting a problem](#reporting-a-problem)).
+
+**Updating from 4.7:** run **Update_Mister_Media_Center** from the Scripts menu, or extract the 4.7.1 zip over the old files. The Main file changes, so **restart the MiSTer** afterwards. `MiSTer.ini` and `mediacenter.ini` stay as they are.
+
+The script was tested on a real MiSTer on December 27, 2026, with a Sony Trinitron CRT (SCART RGB): it recognises the version, measures the 480i output (15.74 kHz) and hides the serial numbers and the paths of the IPTV lists.
+
 ## What's new in version 4.7
 
 4.7 adds **live TV over the internet (IPTV)** from free channel lists, with **channel tuning** that keeps only the channels that play well, **channel numbers**, **favorites** and a **new image**. The `MiSTer_MediaCenter` Main and the `mediacenter` player change; the `menu_mediacenter.rbf` menu core is the same as in 4.6.2.
@@ -751,6 +769,8 @@ cd /media/fat/Scripts && curl -sSfL --cacert /etc/ssl/certs/cacert.pem -O https:
 
 #### Updating by extracting the zip
 
+**Updating from 4.7 to 4.7.1:** with the script, or extract the 4.7.1 zip over the old files. The Main file changes: then restart the MiSTer.
+
 **Updating from 4.6.3 to 4.7:** with the script, or extract the 4.7 zip over the old files. The Main changes: then restart the MiSTer. For IPTV create the `/media/fat/IPTV` folder and put the lists in it (see [IPTV](#iptv)).
 
 **Updating from 4.6.2 to 4.6.3:** with the script, or extract the 4.6.3 zip over the old files. The Main changes: then restart the MiSTer.
@@ -900,7 +920,7 @@ Open a report on the [Issues](../../issues) page and attach:
 
 1. what you did and what happened: disc or file, title, region (PAL or NTSC);
 2. **photos or a video of the screen**, which help a lot;
-3. the `/tmp/mediacenter.log`, `/tmp/mediacenter_main.log` and `/tmp/mediacenter_crt` files, copied before switching the MiSTer off, because `/tmp` is cleared at every restart;
+3. if you did not use the script, the `/tmp/mediacenter.log`, `/tmp/mediacenter_main.log` and `/tmp/mediacenter_crt` files, copied before switching the MiSTer off, because `/tmp` is cleared at every restart;
 4. the video output (HDMI or 15 kHz VGA) and the `MiSTer.ini` lines you changed.
 
 ## For developers

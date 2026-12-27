@@ -10,7 +10,7 @@ The player and Main logs are kept in memory, in the `/tmp` folder: **a restart o
 
 ## 2. What the script does
 
-`Diagnostics_Mister_Media_Center.sh` (the same script in Italian is `Diagnostica_Mister_Media_Center.sh`) gathers everything needed to understand the problem into one text file, and checks by itself for the setup mistakes we have already seen several times. It changes nothing on the MiSTer and sends nothing over the internet: it only writes one file to the SD card.
+`Diagnostics_Mister_Media_Center.sh` (the same script in Italian is `Diagnostica_Mister_Media_Center.sh`) gathers everything needed to understand the problem into one text file, and checks by itself for the setup mistakes we have already seen several times. It changes nothing on the MiSTer and does not send the report over the internet: it only writes one file to the SD card.
 
 What goes into the diagnostic report:
 
@@ -27,7 +27,7 @@ What goes into the diagnostic report:
 - **Devices and system:** USB optical drive, USB devices, mounted drives, free space on the SD card, network and internet, system clock, memory, and the latest system messages (dmesg) about USB, discs and network.
 - **Logs:** the last lines of `/tmp/mediacenter.log` (the player), `/tmp/mediacenter_main.log` (the Main) and `/tmp/Update_Mister_Media_Center.log` (the update), and the output measurement in `/tmp/mediacenter_crt`.
 
-**Privacy:** in the report, passwords, keys, codes, the Jellyfin user and server names, the names of network folders and Wi-Fi, e-mail addresses, the serial numbers of USB devices and the network card addresses (MAC) are hidden with `***`. In web addresses, the user name and password written before `@` are hidden, and so are the folders between the server name and the last part (where paid IPTV lists put the user name and password, for example `http://server/live/USER/PASSWORD/123.ts`) and the part after `?`. The Jellyfin access key is never copied. The names of the files and titles played, of the IPTV lists and channels, and the server addresses stay visible, because they help to understand the problem: read the file before you publish it.
+**Privacy:** in the report, passwords, keys, codes, the Jellyfin user and server names, the names of network folders and Wi-Fi, e-mail addresses, the serial numbers of USB devices and the network card addresses (MAC) are hidden with `***`. In web addresses, the user name and password written before `@` are hidden, and so are the folders between the server name and the last part (where paid IPTV lists put the user name and password, for example `http://server/live/USER/PASSWORD/123.ts`) and the part after `?`. The Jellyfin access key is never copied. The names and paths of the files played (including the folders), the titles, the names of the IPTV lists and channels, and the server addresses stay visible, because they help to understand the problem: read the file before you publish it.
 
 ## 3. How to use it
 
@@ -35,7 +35,7 @@ What goes into the diagnostic report:
 2. Go back to the MiSTer menu, open **Scripts** and run **Diagnostics_Mister_Media_Center**. It takes a few seconds. At the end, if "Press any key to continue" appears, press a key to go back to the menu.
 3. Read the summary on screen. Each line starts with:
    - `OK`: fine;
-   - `!!`: warning, something to check, and the line says what to do;
+   - `!!`: warning, something to check, and the line often says what to do;
    - `--`: just information.
 
    If the lines are cut or disappear quickly, it does not matter: they are all in the report too.
