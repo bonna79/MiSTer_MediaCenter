@@ -3,27 +3,31 @@
 # after a problem, WITHOUT restarting the MiSTer first: the logs of the player
 # and of the Main are in memory (/tmp) and a restart deletes them.
 # It changes nothing and sends nothing: it writes one text file on the SD card,
-#   /media/fat/MMC_diagnostica/MMC_diagnostica_<date>_<time>.txt
+#   /media/fat/MMC_diagnostica/MMC_diagnostica_<date>_<time>.txt (Italian)
+#   /media/fat/MMC_diagnostics/MMC_diagnostics_<date>_<time>.txt (English)
 # to attach to a report (GitHub Issues), with a photo of the screen.
-# Passwords, keys and the user names and codes inside addresses are hidden.
+# Passwords, keys, user names, codes inside addresses, serial numbers and
+# network card addresses (MAC) are hidden.
 
 FAT=${MMC_DIAG_FAT:-/media/fat}   # (MMC_DIAG_FAT and MMC_DIAG_TMP: only for tests)
 TMPD=${MMC_DIAG_TMP:-/tmp}
-OUTDIR=$FAT/MMC_diagnostica
 INI=$FAT/MiSTer.ini
 MCINI=$FAT/linux/mediacenter.ini
 
-# Language: the same choice as the player (MC_LANG=en: English, else Italian).
+# Language from the file name: the same script is in the zip twice,
+# Diagnostica_Mister_Media_Center.sh (Italian) and
+# Diagnostics_Mister_Media_Center.sh (English).
 LANG_EN=0
-LV=$(grep -m1 -E '^[[:space:]]*MC_LANG *=' "$MCINI" 2>/dev/null | sed 's/^[^=]*=//')
-case "$LV" in [Ee][Nn]*|[Ee][Ss]*|[Ff][Rr]*|[Dd][Ee]*|[Jj][Aa]*|[Zz][Hh]*) LANG_EN=1 ;; esac
+case "$(basename "$0")" in Diagnostics*) LANG_EN=1 ;; esac
 t() { if [ "$LANG_EN" = 1 ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 
+NAME=MMC_diagnostica; [ "$LANG_EN" = 1 ] && NAME=MMC_diagnostics
+OUTDIR=$FAT/$NAME
 mkdir -p "$OUTDIR" 2>/dev/null
 STAMP=$(date '+%Y%m%d_%H%M%S')
-OUT=$OUTDIR/MMC_diagnostica_$STAMP.txt
+OUT=$OUTDIR/${NAME}_$STAMP.txt
 if ! { : >"$OUT"; } 2>/dev/null; then
-  OUT=$TMPD/MMC_diagnostica_$STAMP.txt
+  OUT=$TMPD/${NAME}_$STAMP.txt
   { : >"$OUT"; } 2>/dev/null
 fi
 
@@ -38,13 +42,28 @@ head1() { s ""; s "== $* =="; }
 # Hides passwords, keys and tokens of ini lines, and in addresses the
 # user:password@ part, the folders between the server and the last name (paid
 # IPTV lists put user name and password there: http://host/live/USER/PASS/1.ts)
-# and the part after "?".
+# and the part after "?"; also tokens, the Jellyfin user name and id, serial
+# numbers of the USB devices, MAC addresses, network share and Wi-Fi names,
+# e-mail addresses and long codes at the end of an address.
 mask() {
   sed -E \
+    -e 's/(^|[^A-Za-z0-9])((TOKEN|API_KEY|X-EMBY-TOKEN|AUTHORIZATION|PASSWORD|PASSWD|PW)[[:space:]]*[=:][[:space:]]*"?)[^",;&[:space:]]+/\1\2***/Ig' \
+    -e 's/(entrato come|signed in as) .*/\1 ***/' \
+    -e 's#/Users/[^/?[:space:]"]+#/Users/***#g' \
+    -e 's/(Serial ?Number[[:space:]]*[:=]?[[:space:]]*)[^[:space:]]+/\1***/Ig' \
+    -e 's/(serial[[:space:]]*[:=][[:space:]]*)[^[:space:]]+/\1***/Ig' \
+    -e 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/**:**:**:**:**:**/g' \
     -e 's/^([[:space:]]*[A-Za-z0-9_]*(PASS|PASSWORD|KEY|TOKEN|SECRET|USER)[A-Za-z0-9_]*[[:space:]]*=).*/\1 ***/I' \
     -e 's#([A-Za-z][A-Za-z0-9+.-]*://)[^/[:space:]"]*@#\1***@#g' \
     -e 's#(://[^/[:space:]"]+)/[^[:space:]";?]*/([^/[:space:]";?]*)#\1/***/\2#g' \
-    -e 's#(://[^?[:space:]";]*)\?[^;[:space:]"]*#\1?***#g'
+    -e 's#(://[^?[:space:]";]*)\?[^;[:space:]"]*#\1?***#g' \
+    -e 's/(Quick Connect, codice ).*/\1***/' \
+    -e "s/(Jellyfin: server ).*(, versione)/\\1***\\2/" \
+    -e "s/(Jellyfin: (trovato|il server ora e') [^ ]+ )\\(.*\\)\$/\\1(***)/" \
+    -e 's#(\\\\[^\\[:space:]]+)\\[^[:space:]]+#\1\\***#g' \
+    -e 's/(ssid[[:space:]]*[=:][[:space:]]*)(\[[^]]*\]|[^],[:space:]]+)/\1***/Ig' \
+    -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/***@***/g' \
+    -e "s#(://[^/[:space:]\"']+/([^/[:space:]\"']+/)*)[A-Za-z0-9_-]{12,}([[:space:]\"',;?]|\$)#\\1***\\3#g"
 }
 
 # MiSTer.ini read like the Main does (cfg.cpp): ";" starts a comment, only
@@ -231,24 +250,29 @@ fi
 head1 "mediacenter.ini"
 if [ -f "$MCINI" ]; then
   grep -vE '^[[:space:]]*(;|#|$)' "$MCINI" | tr -d '\r' | mask | sed 's/^/  --   /' >>"$OUT"
-  info "$(t "$(grep -cvE '^[[:space:]]*(;|#|$)' "$MCINI") righe attive (nel rapporto, password e codici nascosti)" "$(grep -cvE '^[[:space:]]*(;|#|$)' "$MCINI") active lines (in the report, passwords and codes hidden)")"
+  na=$(grep -cvE '^[[:space:]]*(;|#|$)' "$MCINI")
+  if [ "$na" = 1 ]; then info "$(t "1 riga attiva (nel rapporto, password e codici nascosti)" "1 active line (in the report, passwords and codes hidden)")"
+  else info "$(t "$na righe attive (nel rapporto, password e codici nascosti)" "$na active lines (in the report, passwords and codes hidden)")"; fi
 else
   info "$(t 'non c'"'"'e'"'"' (si usano i valori normali)' 'not present (defaults are used)')"
 fi
 [ -f "$FAT/linux/mediacenter_jellyfin.cfg" ] && info "$(t 'Jellyfin: accesso salvato (la chiave non va nel rapporto)' 'Jellyfin: sign-in saved (the key is not in the report)')"
 if [ -d "$FAT/IPTV" ]; then
   n=$(ls "$FAT/IPTV" 2>/dev/null | grep -ciE '\.m3u8?$')
-  info "IPTV: $n $(t 'liste in' 'lists in') $FAT/IPTV"
+  if [ "$n" = 1 ]; then info "IPTV: 1 $(t 'lista in' 'list in') $FAT/IPTV"; else info "IPTV: $n $(t 'liste in' 'lists in') $FAT/IPTV"; fi
   ls "$FAT/IPTV" 2>/dev/null | grep -iE '\.m3u8?$' | sed 's/^/  --     /' >>"$OUT"
 fi
-[ -f "$FAT/linux/mediacenter_iptv_preferiti.m3u" ] && info "IPTV: $(grep -cvE '^[[:space:]]*(#|$)' "$FAT/linux/mediacenter_iptv_preferiti.m3u") $(t 'preferiti' 'favorites')"
+if [ -f "$FAT/linux/mediacenter_iptv_preferiti.m3u" ]; then
+  n=$(grep -cvE '^[[:space:]]*(#|$)' "$FAT/linux/mediacenter_iptv_preferiti.m3u")
+  if [ "$n" = 1 ]; then info "IPTV: 1 $(t 'preferito' 'favorite')"; else info "IPTV: $n $(t 'preferiti' 'favorites')"; fi
+fi
 
 # --- Devices, network, system -------------------------------------------------------------
 head1 "$(t 'Dispositivi, rete, sistema' 'Devices, network, system')"
 SR=$(ls /dev/sr* 2>/dev/null | tr '\n' ' ')
 if [ -n "$SR" ]; then ok "$(t 'lettore ottico' 'optical drive'): $SR"; else info "$(t 'nessun lettore ottico USB trovato (/dev/sr*)' 'no USB optical drive found (/dev/sr*)')"; fi
 r "  --   $(t 'dispositivi USB' 'USB devices'):"
-if command -v lsusb >/dev/null 2>&1; then lsusb 2>/dev/null | sed 's/^/  --     /' >>"$OUT"
+if command -v lsusb >/dev/null 2>&1; then lsusb 2>/dev/null | mask | sed 's/^/  --     /' >>"$OUT"
 else for d in /sys/bus/usb/devices/*; do [ -f "$d/product" ] && r "  --     $(cat "$d/idVendor" 2>/dev/null):$(cat "$d/idProduct" 2>/dev/null) $(cat "$d/manufacturer" 2>/dev/null) $(cat "$d/product" 2>/dev/null)"; done; fi
 r "  --   $(t 'unita'"'"' montate' 'mounted drives'):"
 grep -E ' /media/' /proc/mounts 2>/dev/null | awk '{print "  --     " $2 " " $3}' >>"$OUT"
@@ -273,13 +297,14 @@ Y=$(date +%Y)
 r "  --   $(t 'acceso da' 'up for') $(awk '{printf "%d min", $1 / 60}' /proc/uptime 2>/dev/null), $(t 'memoria libera' 'free memory') $(awk '/MemAvailable/ {printf "%d MB", $2 / 1024}' /proc/meminfo 2>/dev/null)"
 r ""
 r "  --   dmesg ($(t 'ultime righe su USB, dischi e rete' 'last lines about USB, discs and network')):"
-dmesg 2>/dev/null | grep -iE 'usb|sr[0-9]|cdrom|scsi| sd[a-z]|i/o error|eth[0-9]|wlan|cifs' | tail -40 | sed 's/^/  --     /' >>"$OUT"
+dmesg 2>/dev/null | grep -iE 'usb|sr[0-9]|cdrom|scsi| sd[a-z]|i/o error|eth[0-9]|wlan|cifs' | tail -40 | mask | sed 's/^/  --     /' >>"$OUT"
 
 # --- Logs -------------------------------------------------------------------------
 head1 "$(t 'Log' 'Logs')"
 for f in mediacenter.log mediacenter_main.log mediacenter_crt Update_Mister_Media_Center.log; do
   if [ -s "$TMPD/$f" ]; then
-    info "$TMPD/$f: $(wc -l <"$TMPD/$f" | tr -d ' ') $(t 'righe' 'lines')"
+    nl=$(wc -l <"$TMPD/$f" | tr -d ' ')
+    if [ "$nl" = 1 ]; then info "$TMPD/$f: 1 $(t 'riga' 'line')"; else info "$TMPD/$f: $nl $(t 'righe' 'lines')"; fi
   else
     case "$f" in
       mediacenter.log|mediacenter_main.log) warn "$(t "$TMPD/$f manca o e' vuoto: se hai riavviato dopo il problema, rifallo succedere e lancia di nuovo la diagnostica" "$TMPD/$f missing or empty: if you restarted after the problem, make it happen again and run the diagnostics again")" ;;

@@ -29,7 +29,7 @@ The package is made of these parts:
 | `mediacenter` | `/media/fat/linux/` | The player itself, which runs on the ARM |
 | `Mister_Media_Center.sh` | `/media/fat/Scripts/` | The script shown in **Scripts**: it opens the player to pick files from SD, USB, network or Jellyfin (up to 4.0 it was called `mediacenter.sh`) |
 | `Update_Mister_Media_Center.sh` | `/media/fat/Scripts/` | The script that installs or updates MMC by downloading the latest release from GitHub (in the zip from 4.6.1) |
-| `Diagnostica_Mister_Media_Center.sh` | `/media/fat/Scripts/` | The script that gathers versions, settings and logs into a report to attach to problem reports (see the [troubleshooting guide](docs/TROUBLESHOOTING_GUIDE_EN.md)) |
+| `Diagnostics_Mister_Media_Center.sh` | `/media/fat/Scripts/` | The script that gathers versions, settings and logs into a report to attach to problem reports (see the [troubleshooting guide](docs/TROUBLESHOOTING_GUIDE_EN.md)); `Diagnostica_Mister_Media_Center.sh` is the same script in Italian |
 | `menu_mediacenter.rbf` | `/media/fat/linux/` | MMC's menu core: the normal MiSTer menu plus the colour conversion, the 15 kHz output for the CRT and, from 3.0, the H.264 accelerator for 1080p |
 | `libdvdcss.so.2` | `/media/fat/dvdcss/` | The library for reading protected DVDs |
 | `Mister_Media_Center.mgl` | `/media/fat/_Utility/` | The **Mister_Media_Center** entry in the Utility folder of the core list: opens MMC from the MiSTer menu (from 4.6.3) |
@@ -778,6 +778,7 @@ Also install the [MiSTer Physical Disc](https://github.com/Anime0t4ku/Main_MiSTe
 | `Mister_Media_Center.sh` | `/media/fat/Scripts/Mister_Media_Center.sh` |
 | `Update_Mister_Media_Center.sh` | `/media/fat/Scripts/Update_Mister_Media_Center.sh` |
 | `Diagnostica_Mister_Media_Center.sh` | `/media/fat/Scripts/Diagnostica_Mister_Media_Center.sh` |
+| `Diagnostics_Mister_Media_Center.sh` | `/media/fat/Scripts/Diagnostics_Mister_Media_Center.sh` |
 | `Mister_Media_Center.mgl` | `/media/fat/_Utility/Mister_Media_Center.mgl` |
 | `menu_mediacenter.rbf` | `/media/fat/linux/menu_mediacenter.rbf` |
 | `MiSTer_Physical-CD` (Physical Disc Main) | `/media/fat/MiSTer_Physical-CD` |
@@ -893,7 +894,7 @@ Dumping games to CHD files and writing them back to CD-R, keeping the Q subchann
 
 Your feedback is very valuable: try MMC with your discs and TVs and write to me, even when everything works. If there are problems, send me the logs.
 
-The easiest way: right after the problem, **without restarting**, run **Diagnostica_Mister_Media_Center** from the Scripts menu and attach the report it creates. The [troubleshooting guide](docs/TROUBLESHOOTING_GUIDE_EN.md) explains how to use it, what to write about the connections and devices used, and the fixes for the most common problems.
+The easiest way: right after the problem, **without restarting**, run **Diagnostics_Mister_Media_Center** from the Scripts menu and attach the report it creates. The [troubleshooting guide](docs/TROUBLESHOOTING_GUIDE_EN.md) explains how to use it, what to write about the connections and devices used, and the fixes for the most common problems.
 
 Open a report on the [Issues](../../issues) page and attach:
 

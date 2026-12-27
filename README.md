@@ -29,7 +29,7 @@ Il pacchetto è formato da queste parti:
 | `mediacenter` | `/media/fat/linux/` | Il lettore vero e proprio, che gira sull'ARM |
 | `Mister_Media_Center.sh` | `/media/fat/Scripts/` | Lo script che compare in **Scripts**: apre il lettore per scegliere file da SD, USB, rete o Jellyfin (fino alla 4.0 si chiamava `mediacenter.sh`) |
 | `Update_Mister_Media_Center.sh` | `/media/fat/Scripts/` | Lo script che installa o aggiorna MMC scaricando l'ultima release da GitHub (dalla 4.6.1 è nello zip) |
-| `Diagnostica_Mister_Media_Center.sh` | `/media/fat/Scripts/` | Lo script che raccoglie versioni, impostazioni e log in un rapporto da allegare alle segnalazioni (vedi la [guida alla diagnostica](docs/GUIDA_DIAGNOSTICA_IT.md)) |
+| `Diagnostica_Mister_Media_Center.sh` | `/media/fat/Scripts/` | Lo script che raccoglie versioni, impostazioni e log in un rapporto da allegare alle segnalazioni (vedi la [guida alla diagnostica](docs/GUIDA_DIAGNOSTICA_IT.md)); `Diagnostics_Mister_Media_Center.sh` è lo stesso script in inglese |
 | `menu_mediacenter.rbf` | `/media/fat/linux/` | Il core del menu di MMC: il menu normale del MiSTer più la conversione dei colori, l'uscita a 15 kHz per il CRT e, dalla 3.0, l'acceleratore H.264 per il 1080p |
 | `libdvdcss.so.2` | `/media/fat/dvdcss/` | La libreria per leggere i DVD protetti |
 | `Mister_Media_Center.mgl` | `/media/fat/_Utility/` | La voce **Mister_Media_Center** nella cartella Utility dell'elenco dei core: apre MMC dal menu del MiSTer (dalla 4.6.3) |
@@ -776,6 +776,7 @@ Installa a parte anche il Main di [MiSTer Physical Disc](https://github.com/Anim
 | `Mister_Media_Center.sh` | `/media/fat/Scripts/Mister_Media_Center.sh` |
 | `Update_Mister_Media_Center.sh` | `/media/fat/Scripts/Update_Mister_Media_Center.sh` |
 | `Diagnostica_Mister_Media_Center.sh` | `/media/fat/Scripts/Diagnostica_Mister_Media_Center.sh` |
+| `Diagnostics_Mister_Media_Center.sh` | `/media/fat/Scripts/Diagnostics_Mister_Media_Center.sh` |
 | `Mister_Media_Center.mgl` | `/media/fat/_Utility/Mister_Media_Center.mgl` |
 | `menu_mediacenter.rbf` | `/media/fat/linux/menu_mediacenter.rbf` |
 | `MiSTer_Physical-CD` (Main di Physical Disc) | `/media/fat/MiSTer_Physical-CD` |

@@ -83,6 +83,10 @@ jobs:
           tar -xzf libxmp_4.6.3.orig.tar.gz
           tools/mediacenter/build_libxmp.sh libxmp-4.6.3 "$PWD/xmp-arm"
 
+      # one script, two names: the file name chooses the language
+      - name: Check the diagnostics scripts
+        run: cmp Scripts/Diagnostica_Mister_Media_Center.sh Scripts/Diagnostics_Mister_Media_Center.sh
+
       - name: Build MediaCenter player
         run: make mediacenter FFMPEG="$PWD/ffmpeg-arm" DVDNAV="$PWD/dvdnav-arm" XMP="$PWD/xmp-arm" MC_BUILD="${{ github.run_number }}"
 
@@ -95,6 +99,7 @@ jobs:
             Scripts/Mister_Media_Center.sh
             Scripts/Update_Mister_Media_Center.sh
             Scripts/Diagnostica_Mister_Media_Center.sh
+            Scripts/Diagnostics_Mister_Media_Center.sh
 
       # The menu core is compiled by fpga.yml (Quartus, only when fpga/ changes).
       # The release takes the core build the user tested, by its run id: the
@@ -127,12 +132,14 @@ jobs:
           cp bin/mediacenter pkg/linux/
           cp Scripts/Mister_Media_Center.sh pkg/Scripts/
           cp Scripts/Update_Mister_Media_Center.sh pkg/Scripts/
-          cp Scripts/Diagnostica_Mister_Media_Center.sh pkg/Scripts/
-          # the diagnostics knows this release's Main and player by their MD5
+          # the diagnostics (Italian and English) knows this release's Main and player by their MD5
           V=$(cat VERSION)
-          sed -i -e "s|^    # @REL_MAIN@.*|    $(md5sum bin/MiSTer_MediaCenter | cut -d' ' -f1)) echo $V ;;|" \
-                 -e "s|^    # @REL_PLAYER@.*|    $(md5sum bin/mediacenter | cut -d' ' -f1)) echo $V ;;|" pkg/Scripts/Diagnostica_Mister_Media_Center.sh
-          if grep -q "@REL_" pkg/Scripts/Diagnostica_Mister_Media_Center.sh; then exit 1; fi
+          for d in Diagnostica Diagnostics; do
+            cp Scripts/${d}_Mister_Media_Center.sh pkg/Scripts/
+            sed -i -e "s|^    # @REL_MAIN@.*|    $(md5sum bin/MiSTer_MediaCenter | cut -d' ' -f1)) echo $V ;;|" \
+                   -e "s|^    # @REL_PLAYER@.*|    $(md5sum bin/mediacenter | cut -d' ' -f1)) echo $V ;;|" pkg/Scripts/${d}_Mister_Media_Center.sh
+            if grep -q "@REL_" pkg/Scripts/${d}_Mister_Media_Center.sh; then exit 1; fi
+          done
           # MMC in the OSD core list (opened by the MiSTer_MediaCenter Main)
           cp _Utility/Mister_Media_Center.mgl pkg/_Utility/
           cp LICENSE pkg/linux/mediacenter-LICENSE

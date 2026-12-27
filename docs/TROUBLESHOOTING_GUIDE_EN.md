@@ -1,6 +1,6 @@
 # MiSTer MediaCenter: troubleshooting guide
 
-Use this guide when something goes wrong. It explains how to collect the right information with the **Diagnostica_Mister_Media_Center** script and what to write when you report the problem, so it can be understood at once, without a long exchange of questions.
+Use this guide when something goes wrong. It explains how to collect the right information with the **Diagnostics_Mister_Media_Center** script and what to write when you report the problem, so it can be understood at once, without a long exchange of questions.
 
 Versione italiana: [GUIDA_DIAGNOSTICA_IT.md](GUIDA_DIAGNOSTICA_IT.md)
 
@@ -10,7 +10,7 @@ The player and Main logs are kept in memory, in the `/tmp` folder: **a restart o
 
 ## 2. What the script does
 
-`Diagnostica_Mister_Media_Center.sh` gathers everything needed to understand the problem into one text file, and checks by itself for the setup mistakes we have already seen several times. It changes nothing on the MiSTer and sends nothing over the internet: it only writes one file to the SD card.
+`Diagnostics_Mister_Media_Center.sh` (the same script in Italian is `Diagnostica_Mister_Media_Center.sh`) gathers everything needed to understand the problem into one text file, and checks by itself for the setup mistakes we have already seen several times. It changes nothing on the MiSTer and sends nothing over the internet: it only writes one file to the SD card.
 
 What goes into the diagnostic report:
 
@@ -27,31 +27,31 @@ What goes into the diagnostic report:
 - **Devices and system:** USB optical drive, USB devices, mounted drives, free space on the SD card, network and internet, system clock, memory, and the latest system messages (dmesg) about USB, discs and network.
 - **Logs:** the last lines of `/tmp/mediacenter.log` (the player), `/tmp/mediacenter_main.log` (the Main) and `/tmp/Update_Mister_Media_Center.log` (the update), and the output measurement in `/tmp/mediacenter_crt`.
 
-**Privacy:** in the report, passwords, keys and codes are hidden with `***`. In web addresses, the user name and password written before `@` are hidden, and so are the folders between the server name and the last part (where paid IPTV lists put the user name and password, for example `http://server/live/USER/PASSWORD/123.ts`) and the part after `?`. The Jellyfin access key is never copied. Still, read the file before you publish it.
+**Privacy:** in the report, passwords, keys, codes, the Jellyfin user and server names, the names of network folders and Wi-Fi, e-mail addresses, the serial numbers of USB devices and the network card addresses (MAC) are hidden with `***`. In web addresses, the user name and password written before `@` are hidden, and so are the folders between the server name and the last part (where paid IPTV lists put the user name and password, for example `http://server/live/USER/PASSWORD/123.ts`) and the part after `?`. The Jellyfin access key is never copied. The names of the files and titles played, of the IPTV lists and channels, and the server addresses stay visible, because they help to understand the problem: read the file before you publish it.
 
 ## 3. How to use it
 
 1. Make the problem happen (or leave the MiSTer as it is, if it has just happened).
-2. Go back to the MiSTer menu, open **Scripts** and run **Diagnostica_Mister_Media_Center**. It takes a few seconds. At the end, if "Press any key to continue" appears, press a key to go back to the menu.
+2. Go back to the MiSTer menu, open **Scripts** and run **Diagnostics_Mister_Media_Center**. It takes a few seconds. At the end, if "Press any key to continue" appears, press a key to go back to the menu.
 3. Read the summary on screen. Each line starts with:
    - `OK`: fine;
    - `!!`: warning, something to check, and the line says what to do;
    - `--`: just information.
 
    If the lines are cut or disappear quickly, it does not matter: they are all in the report too.
-4. The full report is in `/media/fat/MMC_diagnostica/MMC_diagnostica_<date>_<time>.txt`. If the SD card cannot be written, it goes to `/tmp` (`/tmp/MMC_diagnostica_<date>_<time>.txt`; the script shows the path at the end): in that case copy it before switching off, because a restart erases it, with `scp 'root@MISTER_ADDRESS:/tmp/MMC_diagnostica_*.txt' .`
+4. The full report is in `/media/fat/MMC_diagnostics/MMC_diagnostics_<date>_<time>.txt`. If the SD card cannot be written, it goes to `/tmp` (`/tmp/MMC_diagnostics_<date>_<time>.txt`; the script shows the path at the end): in that case copy it before switching off, because a restart erases it, with `scp 'root@MISTER_ADDRESS:/tmp/MMC_diagnostics_*.txt' .`
 5. Copy it to your computer:
-   - take out the SD card (with the MiSTer off, when you are done) and open it on the computer: the folder is `MMC_diagnostica`;
+   - take out the SD card (with the MiSTer off, when you are done) and open it on the computer: the folder is `MMC_diagnostics`;
    - or, from a terminal on the computer with the MiSTer on (use your MiSTer's address; the default `root` password is `1`):
      ```sh
-     scp 'root@MISTER_ADDRESS:/media/fat/MMC_diagnostica/*.txt' .
+     scp 'root@MISTER_ADDRESS:/media/fat/MMC_diagnostics/*.txt' .
      ```
 6. Open an issue on the [Issues](https://github.com/bonna79/MiSTer_MediaCenter/issues) page, attach the report and add the information in section 4.
 
 If the script is not yet in the Scripts menu, download it once over ssh (connect from the computer with `ssh root@MISTER_ADDRESS`):
 
 ```sh
-cd /media/fat/Scripts && curl -sSfL --cacert /etc/ssl/certs/cacert.pem -O https://raw.githubusercontent.com/bonna79/MiSTer_MediaCenter/main/Scripts/Diagnostica_Mister_Media_Center.sh
+cd /media/fat/Scripts && curl -sSfL --cacert /etc/ssl/certs/cacert.pem -O https://raw.githubusercontent.com/bonna79/MiSTer_MediaCenter/main/Scripts/Diagnostics_Mister_Media_Center.sh
 ```
 
 ## 4. What to write in the issue
