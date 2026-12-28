@@ -237,6 +237,28 @@ static const char *const tr_table[][LANG_COUNT] =
 	{ "Nessun canale funziona", "No channel works", "Ning\372n canal funciona", "Aucune cha\356ne ne fonctionne", "Kein Sender funktioniert", "動作するチャンネルがありません", "没有可用的频道" },
 	{ "Lista non salvata", "List not saved", "Lista no guardada", "Liste non enregistr\351e", "Liste nicht gespeichert", "リストを保存できません", "列表未保存" },
 	{ "Non provati (tenuti): %d", "Not tried (kept): %d", "No probados (conservados): %d", "Non test\351es (conserv\351es) : %d", "Nicht gepr\374ft (behalten): %d", "未確認(保持): %d", "未检测(保留): %d" },
+	// Video da internet
+	{ "Video da internet", "Internet video", "V\355deo de internet", "Vid\351o d'internet", "Internet-Video", "インターネット動画", "网络视频" },
+	{ "1 Inquadra il codice", "1 Scan the code", "1 Escanea el c\363digo", "1 Scannez le code", "1 Code scannen", "1 コードを読み取る", "1 扫描二维码" },
+	{ "  o scrivi l'indirizzo", "  or type the address", "  o teclea la direcci\363n", "  ou tapez l'adresse", "  oder Adresse tippen", "  またはURLを入力", "  或输入网址" },
+	{ "2 Incolla un link", "2 Paste a link", "2 Pega un enlace", "2 Collez un lien", "2 Link einf\374gen", "2 リンクを貼り付け", "2 粘贴链接" },
+	{ "3 Premi Riproduci", "3 Press Play", "3 Pulsa Reproducir", "3 Appuyez sur Lire", "3 Abspielen dr\374cken", "3 再生を押す", "3 按播放" },
+	{ "Stessa rete del MiSTer", "Same network as MiSTer", "Misma red que MiSTer", "M\352me r\351seau que MiSTer", "Selbes Netz wie MiSTer", "MiSTerと同じネットワーク", "与MiSTer同一网络" },
+	{ "Nessuna rete", "No network", "Sin red", "Aucun r\351seau", "Kein Netzwerk", "ネットワークなし", "没有网络" },
+	{ "Ultimi video", "Recent videos", "\332ltimos v\355deos", "Derni\350res vid\351os", "Letzte Videos", "最近の動画", "最近的视频" },
+	{ "Nessun video ancora", "No videos yet", "A\372n no hay v\355deos", "Pas encore de vid\351o", "Noch keine Videos", "まだ動画がありません", "还没有视频" },
+	{ "A Apri  B Indietro  Y Elimina  X Esci", "A Open  B Back  Y Delete  X Exit", "A Abrir  B Atr\341s  Y Borrar  X Salir", "A Lire  B Retour  Y Effacer  X Quitter", "A \326ffnen  B Zur\374ck  Y L\366schen  X Ende", "A 開く  B 戻る  Y 削除  X 終了", "A 打开  B 返回  Y 删除  X 退出" },
+	{ "B Indietro  X Esci", "B Back  X Exit", "B Atr\341s  X Salir", "B Retour  X Quitter", "B Zur\374ck  X Beenden", "B 戻る  X 終了", "B 返回  X 退出" },
+	{ "Apro il video...", "Opening the video...", "Abriendo el v\355deo...", "Ouverture de la vid\351o...", "Video wird ge\366ffnet...", "動画を開いています...", "正在打开视频..." },
+	{ "B per annullare", "B to cancel", "B para cancelar", "B pour annuler", "B zum Abbrechen", "B でキャンセル", "按 B 取消" },
+	{ "YouTube e Twitch non si aprono", "YouTube and Twitch cannot be opened", "YouTube y Twitch no se pueden abrir", "YouTube et Twitch : impossible", "YouTube und Twitch gehen nicht", "YouTubeとTwitchは開けません", "无法打开YouTube和Twitch" },
+	{ "Link non raggiungibile", "Link cannot be reached", "Enlace no accesible", "Lien inaccessible", "Link nicht erreichbar", "リンクに接続できません", "无法访问该链接" },
+	{ "Il sito rifiuta la richiesta", "The site refuses the request", "El sitio rechaza la petici\363n", "Le site refuse la demande", "Die Website lehnt ab", "サイトが拒否しました", "网站拒绝了请求" },
+	{ "Nessun video in questa pagina", "No video in this page", "No hay v\355deo en esta p\341gina", "Aucune vid\351o dans cette page", "Kein Video auf dieser Seite", "このページに動画がありません", "此网页中没有视频" },
+	{ "Formato non supportato o protetto", "Format not supported or protected", "Formato no compatible o protegido", "Format non g\351r\351 ou prot\351g\351", "Format nicht m\366glich oder gesch\374tzt", "対応していないか保護された形式", "格式不支持或受保护" },
+	{ "Video troppo grande (oltre 1080)", "Video too large (above 1080)", "V\355deo demasiado grande (m\341s de 1080)", "Vid\351o trop grande (plus de 1080)", "Video zu gro\337 (\374ber 1080)", "動画が大きすぎます (1080超)", "视频太大 (超过1080)" },
+	{ "Connessione interrotta", "Connection lost", "Conexi\363n interrumpida", "Connexion interrompue", "Verbindung unterbrochen", "接続が切れました", "连接中断" },
+	{ "ATTENDO LA RETE", "WAITING FOR NETWORK", "ESPERANDO LA RED", "ATTENTE DU R\311SEAU", "WARTE AUF NETZWERK", "通信待ち", "等待网络" },
 	// audio screen, audio CD, tracker modules
 	{ "Rete", "Network", "Red", "R\351seau", "Netzwerk", "Network", "Network" },
 	{ "Disco", "Disc", "Disco", "Disque", "Disc", "Disc", "Disc" },
@@ -1476,6 +1498,7 @@ static int input_key(double now)
 	if (input_hook)
 	{
 		int code = input_hook(now);
+		if (code == 0 && input_extra) code = input_extra(now);
 		if (code >= 0) return code;
 	}
 	if (input_extra)
