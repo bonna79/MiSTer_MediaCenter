@@ -19,7 +19,7 @@ Both outputs work at the same time: the same video goes to the LCD TV over HDMI 
 
 The MiSTer's ARM processor reads and decodes discs and files. The FPGA handles the video output: it scales the picture for HDMI and generates the 15 kHz signal for the CRT.
 
-It reads from the USB optical drive, the SD card, USB sticks and network shares and from a Jellyfin server; since 4.7 it also plays live TV channels over the internet (IPTV).
+It reads from the USB optical drive, the SD card, USB sticks and network shares and from a Jellyfin server; since 4.7 it also plays live TV channels over the internet (IPTV), and since 4.8 it opens videos from websites with a link pasted on the phone.
 
 The package is made of these parts:
 
@@ -555,6 +555,7 @@ Only this second start is needed: no MiSTer restart and no change to `MiSTer.ini
 | Audio CDs (CD Extra too) and audio `.bin`/`.cue` images | Start by themselves in the `mediacenter` audio screen (or with the core set in `AUDIOCD=` or with [MiSTer Hi-Fi](https://github.com/Anime0t4ku/MiSTer_Hi-Fi)) | Tracks play with no gaps, names from CD-Text, ◄► track, L/R fast |
 | Movies, series and music from a [Jellyfin](https://jellyfin.org) server (for example on a Mac or PC) | From **Scripts → Mister_Media_Center → Jellyfin** | The original file arrives as it is: FPGA accelerator, CRT, audio screen, subtitles and audio tracks as for a file on the SD card; resumes where you left off |
 | Live TV channels over the internet (IPTV), from free M3U lists | From **Scripts → Mister_Media_Center → IPTV** (since 4.7) | Channel groups, ◄► previous/next channel, audio tracks, FPGA accelerator for 720p and 1080p, tuning that keeps only the channels that play well, channel numbers, favorites. See [IPTV](#iptv) |
+| Videos on a website, with an http or https link | From **Scripts → Mister_Media_Center → Internet video** (since 4.8) | Paste the link on the phone and the video plays on the TV; pause and stop from the phone too, the last 30 links can be opened again with the pad. See [Internet video](#internet-video) |
 | PSX, Saturn, Mega CD, PC Engine CD… games | Start by themselves, with the `_Physical Disc Cores` | Handled by the Physical Disc Main |
 
 CD-Rs with DivX or MP3 files do not start by themselves: open them from **Scripts → Mister_Media_Center → Disco nel lettore**.
@@ -623,6 +624,30 @@ Use only lists of free, legal channels. Channels and their addresses change ofte
 - of the channels with the same name (for example "Rai 1" and "Rai 1 HD", or "Italia 1 (720p)" and "Italia 1 (1080p)") one remains, the most compatible: first 720p up to 30 pictures per second, then 1080p up to 30, then standard definition, then 720p at 50, and last the other sizes. On a tie the first in the list wins.
 
 Each channel downloads up to about 3 MB of video: with a large list, like the Free-TV one (about 440 channels), the traffic can go over 1 GB. **B** stops the tuning and saves: the channels not yet tried stay in the new list (here too one per name), so nothing is lost. The list is written only if at least one channel works: if you stop before that, or no channel plays, nothing is written. If you tune again, the new list replaces the previous one. With lists where almost all channels are on the same server, which often allows only one connection, MMC tries one channel at a time; `MC_IPTV_SCAN_THREADS=1`, `2` or `3` sets how many channels are tried together.
+
+### Internet video
+
+A video on a website plays on the TV when you paste its link **on the phone**. Any smartphone, tablet or computer with a browser will do: there is nothing to install and no Bluetooth is needed. The phone (on Wi-Fi) and the MiSTer (on Wi-Fi or by cable) must be on the same home network.
+
+1. On the MiSTer open **Scripts → Mister_Media_Center → Internet video**. The TV shows an address, for example `http://192.168.0.47:8090`, and a QR code.
+2. Scan the QR code with the phone's camera, or type the address in the browser: the MMC page opens.
+3. Copy the link of the video, paste it in the page and press **Play on the TV**.
+
+From the page you can also pause, resume and stop the video. The page and the menus are in Italian, English, Spanish, French, German, Japanese and Chinese: the page follows the language of the phone, and you can change it at the top right.
+
+**Recent videos:** MMC remembers the last 30 links. Open them again from the phone, or on the TV with the pad: **A** opens, **Y** deletes the row, **B** goes back.
+
+**What works:**
+
+- direct http and https links to a video or a song (`.mp4`, `.mkv`, `.m3u8`, `.mp3`…), live streams too;
+- many pages that contain a video: MMC reads the page, looks for the video and, when there are several qualities, picks the best one up to 720 lines (`MC_IPTV_MAX` changes this limit, as for IPTV);
+- H.264 up to 1920x1080, best at 720p up to 30 pictures per second, with the FPGA accelerator as for files.
+
+**What does not work:** YouTube, Twitch, protected subscription sites (Netflix and the like), pages that create the link of the video only with JavaScript, and HEVC (H.265), VP9 and AV1 videos.
+
+**If the video stops:** MMC downloads up to 10 seconds ahead. When the site is slower than the video, **WAITING FOR NETWORK** appears and the video goes on by itself as soon as at least 3 seconds have arrived. Some sites do not allow moving inside the video: there fast forward and rewind do nothing, pause works.
+
+**Safety:** the page works only on the home network and only while **Internet video** is open. It has no password: whoever is connected to your network can use it. The links stay on the SD card in `/media/fat/linux/mediacenter_internet.m3u`; delete the file to empty the list. `MC_WEB=0` in `mediacenter.ini` removes the entry.
 
 ## Formats and recommended resolutions
 
@@ -883,6 +908,7 @@ MC_CRT_VPOS=2
 | `MC_IPTV=https://.../list.m3u;/media/usb0/mine.m3u` | More IPTV lists, besides the files of the `/media/fat/IPTV` folder: files or http/https addresses separated by `;`. `MC_IPTV=0` removes the IPTV entry (since 4.7) |
 | `MC_IPTV_MAX=720` | Maximum height (lines) of the quality picked for IPTV channels that have more than one: 720 without the line, `576` or `480` for lighter channels, `0` no limit |
 | `MC_IPTV_SCAN_THREADS=3` | How many channels **Tune channels** tries together (1 to 3). Without the line: 3, or 1 if almost all channels of the list are on the same server |
+| `MC_WEB=0` | Removes the **Internet video** entry (since 4.8) |
 
 The same settings can also be given as environment variables, like the test variables below.
 
@@ -899,7 +925,7 @@ Use the controller, with the MiSTer menu buttons.
 | ◄ ► | Previous/next page | Previous/next chapter; without chapters jumps 60 seconds; in music changes track |
 | ▲ ▼ | Up and down | Changes audio track, or the channel (stereo, left, right) |
 | L / R | | Rewind / fast forward |
-| Y | In the IPTV channel list: adds or removes the favorite | DVD, Video CD and Super Video CD: disc menu |
+| Y | In the IPTV channel list: adds or removes the favorite. In **Internet video**: deletes the link from the list | DVD, Video CD and Super Video CD: disc menu |
 | X | Exits | Exits (confirm with A) |
 
 During an IPTV channel ◄► go to the previous or next channel of the list, ▲▼ change the audio track, the digits of a USB keyboard pick the channel by number and **B** returns to the list; on a live channel there is no pause and no fast forward or rewind.
