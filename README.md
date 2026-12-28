@@ -19,7 +19,7 @@ Le due uscite funzionano insieme: lo stesso video va al televisore LCD in HDMI e
 
 Il processore ARM del MiSTer legge e decodifica dischi e file. L'FPGA si occupa dell'uscita video: ingrandisce l'immagine per l'HDMI e genera il segnale a 15 kHz per il CRT.
 
-Legge dal lettore ottico USB, dalla scheda SD, dalle chiavette USB e dalle cartelle di rete e da un server Jellyfin; dalla 4.7 riceve anche i canali TV in diretta via internet (IPTV), e dalla 4.8 apre i video dei siti internet con un link incollato sul telefono.
+Legge dal lettore ottico USB, dalla scheda SD, dalle chiavette USB e dalle cartelle di rete e da un server Jellyfin; dalla 4.7 riceve anche i canali TV in diretta via internet (IPTV).
 
 Il pacchetto è formato da queste parti:
 
@@ -553,7 +553,6 @@ Serve solo questo secondo avvio, nient'altro: niente riavvii del MiSTer e niente
 | CD audio (anche CD Extra) e immagini `.bin`/`.cue` audio | Parte da solo nella schermata audio di `mediacenter` (oppure con il core indicato in `AUDIOCD=` o con [MiSTer Hi-Fi](https://github.com/Anime0t4ku/MiSTer_Hi-Fi)) | Brani di seguito senza pause, nomi dal CD-Text, ◄► brano, L/R veloce |
 | Film, serie e musica di un server [Jellyfin](https://jellyfin.org) (per esempio sul Mac o sul PC) | Da **Scripts → Mister_Media_Center → Jellyfin** | Il file originale arriva così com'è: acceleratore FPGA, CRT, schermata audio, sottotitoli e tracce audio come per un file sulla SD; riprende dal punto lasciato |
 | Canali TV in diretta via internet (IPTV), dalle liste M3U gratuite | Da **Scripts → Mister_Media_Center → IPTV** (dalla 4.7) | Gruppi di canali, ◄► canale precedente/successivo, tracce audio, acceleratore FPGA per il 720p e il 1080p, sintonizzazione che tiene solo i canali che si vedono bene, numeri dei canali, preferiti. Vedi [IPTV](#iptv) |
-| Video che stanno su un sito internet, con un link http o https | Da **Scripts → Mister_Media_Center → Video da internet** (dalla 4.8) | Il link si incolla sul telefono e il video parte sulla TV; pausa e stop anche dal telefono, ultimi 30 link da riaprire con il pad. Vedi [Video da internet](#video-da-internet) |
 | Giochi PSX, Saturn, Mega CD, PC Engine CD… | Partono da soli, con i core di `_Physical Disc Cores` | Gestiti dal Main di Physical Disc |
 
 I CD-R con file DivX o MP3 non partono da soli: si aprono da **Scripts → Mister_Media_Center → Disco nel lettore**.
@@ -622,30 +621,6 @@ Usa solo liste di canali gratuiti e legali. I canali e i loro indirizzi cambiano
 - dei canali con lo stesso nome (per esempio "Rai 1" e "Rai 1 HD", o "Italia 1 (720p)" e "Italia 1 (1080p)") ne resta uno, il più compatibile: prima il 720p fino a 30 immagini al secondo, poi il 1080p fino a 30, poi la definizione standard, poi il 720p a 50, infine le altre misure. A parità vince il primo della lista.
 
 Ogni canale scarica fino a circa 3 MB di video: con una lista grande, come quella di Free-TV (circa 440 canali), il traffico può superare 1 GB. **B** ferma la sintonizzazione e salva: i canali non ancora provati restano nella nuova lista (anche qui uno per nome), così non si perde niente. La lista si scrive solo se almeno un canale funziona: se lo fermi prima, o se nessun canale va, non viene scritto niente. Se rifai la sintonizzazione, la nuova lista sostituisce la precedente. Con le liste dove quasi tutti i canali stanno sullo stesso server, che spesso permette una sola connessione, MMC prova un canale alla volta; `MC_IPTV_SCAN_THREADS=1`, `2` o `3` sceglie quanti canali provare insieme.
-
-### Video da internet
-
-Un video che sta su un sito si vede sulla TV incollando il suo link **sul telefono**. Va bene qualsiasi smartphone, tablet o computer con un browser: non serve installare niente e non serve il Bluetooth. Il telefono (in Wi-Fi) e il MiSTer (in Wi-Fi o con il cavo) devono stare sulla stessa rete di casa.
-
-1. Sul MiSTer apri **Scripts → Mister_Media_Center → Video da internet**. Sulla TV compaiono un indirizzo, per esempio `http://192.168.0.47:8090`, e un codice QR.
-2. Inquadra il codice QR con la fotocamera del telefono, oppure scrivi l'indirizzo nel browser: si apre la pagina di MMC.
-3. Copia il link del video, incollalo nella pagina e premi **Riproduci sulla TV**.
-
-Dalla pagina puoi anche mettere in pausa, riprendere e fermare il video. La pagina e i menu sono in italiano, inglese, spagnolo, francese, tedesco, giapponese e cinese: la pagina segue la lingua del telefono, e la puoi cambiare in alto a destra.
-
-**Ultimi video:** MMC ricorda gli ultimi 30 link. Li riapri dal telefono oppure dalla TV con il pad: **A** apre, **Y** cancella la riga, **B** torna indietro.
-
-**Cosa funziona:**
-
-- i link diretti http e https a un video o a un brano (`.mp4`, `.mkv`, `.m3u8`, `.mp3`…), anche in diretta;
-- molte pagine che contengono un video: MMC legge la pagina, cerca il video e, se ci sono più qualità, sceglie la migliore fino a 720 righe (`MC_IPTV_MAX` cambia questo limite, come per l'IPTV);
-- H.264 fino a 1920x1080, meglio il 720p fino a 30 immagini al secondo, con l'acceleratore FPGA come per i file.
-
-**Cosa non funziona:** YouTube, Twitch, i siti in abbonamento protetti (Netflix e simili), le pagine che creano il link del video solo con JavaScript, e i video in HEVC (H.265), VP9 e AV1.
-
-**Se il video si ferma:** MMC scarica fino a 10 secondi in anticipo. Se il sito è più lento del video, compare **ATTENDO LA RETE** e il video riparte da solo appena sono arrivati almeno 3 secondi. Alcuni siti non permettono di spostarsi nel video: lì l'avanti e l'indietro non fanno niente, la pausa sì.
-
-**Sicurezza:** la pagina funziona solo nella rete di casa e solo mentre **Video da internet** è aperto. Non ha una password: chi è collegato alla tua rete può usarla. I link restano sulla SD in `/media/fat/linux/mediacenter_internet.m3u`; cancella il file per svuotare l'elenco. `MC_WEB=0` in `mediacenter.ini` toglie la voce.
 
 ## Formati e risoluzioni consigliate
 
@@ -906,7 +881,6 @@ MC_CRT_VPOS=2
 | `MC_IPTV=https://.../lista.m3u;/media/usb0/mia.m3u` | Liste IPTV in più, oltre ai file della cartella `/media/fat/IPTV`: file o indirizzi http/https separati da `;`. `MC_IPTV=0` toglie la voce IPTV (dalla 4.7) |
 | `MC_IPTV_MAX=720` | Altezza massima della qualità scelta per i canali IPTV che ne hanno più di una: 720 se manca la riga, `576` o `480` per canali più leggeri, `0` nessun limite |
 | `MC_IPTV_SCAN_THREADS=3` | Quanti canali prova insieme **Sintonizza canali** (da 1 a 3). Senza la riga: 3, oppure 1 se quasi tutti i canali della lista stanno sullo stesso server |
-| `MC_WEB=0` | Toglie la voce **Video da internet** (dalla 4.8) |
 
 Le stesse impostazioni si possono dare anche come variabili d'ambiente, come quelle per i test qui sotto.
 
@@ -923,7 +897,7 @@ Si usa il controller, con i tasti del menu del MiSTer.
 | ◄ ► | Pagina precedente/successiva | Capitolo precedente/successivo; senza capitoli salta di 60 secondi; nella musica cambia brano |
 | ▲ ▼ | Su e giù | Cambia traccia audio, oppure il canale (stereo, sinistro, destro) |
 | L / R | | Indietro / avanti veloce |
-| Y | Nella lista dei canali IPTV: aggiunge o toglie il preferito. In **Video da internet**: cancella il link dall'elenco | DVD, Video CD e Super Video CD: menu del disco |
+| Y | Nella lista dei canali IPTV: aggiunge o toglie il preferito | DVD, Video CD e Super Video CD: menu del disco |
 | X | Esce | Esce (conferma con A) |
 
 Durante un canale IPTV ◄► passano al canale precedente o successivo della lista, ▲▼ cambiano la traccia audio, le cifre di una tastiera USB scelgono il canale per numero e **B** torna alla lista; in diretta non ci sono né la pausa né l'avanti e indietro veloce.

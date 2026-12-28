@@ -466,17 +466,10 @@ static void sub_free(void);
 // IPTV: the network read in a thread of its own (nr_*, before decode_step)
 static volatile int nr_stopping;
 static void nr_stop(void);
-// Internet videos (webvideo.c): while one opens, tells whether to give up.
-static int (*media_open_cancel)(void);
-// Internet videos: the moment (now_seconds) a read or a seek the player itself
-// waits for gives up, so that a network that stands still never holds the
-// buttons. 0: no limit.
-static volatile float nr_limit;
 static int media_interrupt(void *o)
 {
 	(void)o;
-	float limit = nr_limit;
-	return nr_stopping || (limit > 0 && now_seconds() > limit) || (media_open_cancel && media_open_cancel());
+	return nr_stopping;
 }
 
 static void media_close(void)
@@ -1198,17 +1191,6 @@ static void vt_end(void)
 #define NR_MAX 3000
 #define NR_BYTES (16 << 20)
 
-// An internet video with a length (webvideo.c) is read by the thread too, up
-// to NR_VOD_AHEAD seconds ahead. Unlike a live channel it can be sought: the
-// thread stops for the seek and starts again in fill(). When the network is
-// too slow and everything has been played, the video waits (nr_buffering)
-// until NR_VOD_READY seconds have arrived.
-#define NR_VOD_AHEAD 10.0
-#define NR_VOD_READY 3.0
-static int nr_vod;
-static int nr_waiting; // 1 the video waits, 2 for long enough to say so
-static double nr_wait_t0;
-
 static struct
 {
 	pthread_t thread;
@@ -1238,7 +1220,7 @@ static void *nr_thread(void *arg)
 			pthread_cond_wait(&nr.cond, &nr.lock); // until a packet is taken
 			continue;
 		}
-		if (nr.count && !isnan(nr.ahead) && nr.ahead > mc.clock + (nr_vod ? NR_VOD_AHEAD : NR_AHEAD))
+		if (nr.count && !isnan(nr.ahead) && nr.ahead > mc.clock + NR_AHEAD)
 		{
 			// far enough ahead (an empty queue is always filled, whatever
 			// the times say): looked at again as the clock goes on
@@ -1309,10 +1291,10 @@ static void nr_start(void)
 	else nr.run = 0;
 }
 
-static void nr_halt(int give_up)
+static void nr_stop(void)
 {
 	if (!nr.on) return;
-	if (give_up) nr_stopping = 1; // a read waiting for the network gives up
+	nr_stopping = 1; // a read waiting for the network gives up
 	pthread_mutex_lock(&nr.lock);
 	nr.run = 0;
 	pthread_cond_broadcast(&nr.cond);
@@ -1326,47 +1308,6 @@ static void nr_halt(int give_up)
 	if (dd.on && nr.reads)
 		printf("mediacenter: diag rete: %d letture, attesa media %.1f ms, %d oltre 20 ms, peggiore %.0f ms; buffer vuoto %d volte\n",
 			nr.reads, 1000 * nr.wait_sum / nr.reads, nr.slow, 1000 * nr.worst, nr.empty);
-}
-
-static void nr_stop(void)
-{
-	nr_halt(1);
-}
-
-// An internet video has run out of what was read: 1 while it waits.
-static int nr_buffering(void)
-{
-	if (!nr_vod || !nr.on || preroll) { nr_waiting = 0; return 0; }
-	pthread_mutex_lock(&nr.lock);
-	int count = nr.count, end = nr.end;
-	int enough = end || count >= NR_MAX || nr.bytes >= NR_BYTES || (!isnan(nr.ahead) && nr.ahead > mc.clock + NR_VOD_READY);
-	pthread_mutex_unlock(&nr.lock);
-	if (nr_waiting)
-	{
-		// a moment without data is normal after a seek
-		if (!enough && nr_waiting == 1 && now_seconds() - nr_wait_t0 > 0.7)
-		{
-			nr_waiting = 2;
-			printf("mediacenter: rete lenta: il video aspetta a %.1f s\n", mc.clock);
-		}
-		if (!enough) return nr_waiting;
-		if (nr_waiting == 2) printf("mediacenter: rete: il video riparte dopo %.1f s\n", now_seconds() - nr_wait_t0);
-		nr_waiting = 0;
-		preroll_start();
-		return 0;
-	}
-	if (count || end || mc.pend_len) return 0;
-	int left = 0;
-	if (mc.vstream >= 0)
-	{
-		pthread_mutex_lock(&vt.lock);
-		left = mc.vq_count + vt.count;
-		pthread_mutex_unlock(&vt.lock);
-	}
-	if (left) return 0;
-	nr_waiting = 1;
-	nr_wait_t0 = now_seconds();
-	return 1;
 }
 
 // The next packet read by the thread: 1, 0 none yet, < 0 the end (error).
@@ -1479,7 +1420,6 @@ static int need_more(void)
 
 static void fill(void)
 {
-	if (nr_vod && !nr.on) nr_start(); // after a seek
 	// bounded so the controls stay responsive on a very slow stream
 	for (int i = 0; i < 200 && need_more(); i++)
 	{
@@ -2798,44 +2738,16 @@ static AVFrame *due_frame(void)
 	return show;
 }
 
-// An internet video from a server that cannot send it from the middle.
-static int nr_no_seek(void)
-{
-	return nr_vod && mc.fmt->pb && !(mc.fmt->pb->seekable & AVIO_SEEKABLE_NORMAL) && strcmp(mc.fmt->iformat->name, "hls");
-}
-
 static void media_seek(double t)
 {
 	if (t < 0) t = 0;
 	if (mc.duration > 0 && t > mc.duration - 0.5) t = mc.duration - 0.5;
 	if (t < 0) t = 0;
 	int64_t target = (int64_t)((t + mc.start) * AV_TIME_BASE);
-	nr_waiting = 0;
-	if (nr_no_seek())
-	{
-		// it goes on from where it is (web_key takes the keys that move
-		// in the video); the pictures already decoded are kept, as there
-		// may be no other key one for long
-		if (mc.vstream >= 0 && !mc.flushed) return;
-		t = mc.vstream < 0 && mc.audio_end > mc.clock ? mc.audio_end : mc.clock;
-	}
-	else if (nr_vod)
-	{
-		double ahead = nr.on ? nr.ahead : NAN;
-		nr_limit = now_seconds() + 0.5;
-		nr_halt(0);
-		nr_limit = now_seconds() + 5;
-		if (avformat_seek_file(mc.fmt, -1, INT64_MIN, target, target, AVSEEK_FLAG_BACKWARD) < 0)
-		{
-			printf("mediacenter: spostamento nel video non riuscito\n");
-			t = isnan(ahead) ? mc.clock : ahead; // what was read ahead is lost
-		}
-		nr_limit = 0;
-	}
 	// a live IPTV channel (read by nr_thread) cannot be sought: what is
 	// read ahead goes on from where it is (an audio track change, the
 	// accelerator turning off or on)
-	else if (!nr.on) avformat_seek_file(mc.fmt, -1, INT64_MIN, target, target, AVSEEK_FLAG_BACKWARD);
+	if (!nr.on) avformat_seek_file(mc.fmt, -1, INT64_MIN, target, target, AVSEEK_FLAG_BACKWARD);
 	if (vt.on) vt_stop_and_lock();
 	if (mc.vdec) avcodec_flush_buffers(mc.vdec);
 	if (mc.adec) avcodec_flush_buffers(mc.adec);
@@ -2908,17 +2820,10 @@ static double media_preview(double t)
 	if (mc.vstream < 0) return shown;
 	// the video thread is idle after the seek: decode here
 	vt.direct = 1;
-	if (nr_vod) nr_limit = now_seconds() + 3;
 	for (int i = 0; i < 400 && !mc.vq_count; i++)
 	{
 		if (!decode_step()) break;
-		if (mc.eof && nr_limit > 0 && now_seconds() > nr_limit)
-		{
-			mc.eof = 0; // not the end: the network stands still
-			break;
-		}
 	}
-	nr_limit = 0;
 	vt.direct = 0;
 	if (mc.vq_count)
 	{
@@ -3214,19 +3119,14 @@ static int media_play(int in_playlist)
 					if (dd.on) printf("mediacenter: diag partenza: %d immagini pronte dopo %.0f ms\n", ready, 1000 * (t - preroll_t0));
 				}
 			}
-			int net_wait = nr_buffering();
-			if (net_wait == 2) p.osd_until = t + 1.0; // the controls tell why
-			if (!preroll && !net_wait)
+			if (!preroll)
 			{
 				mc.clock += elapsed;
 				played += elapsed;
 			}
-			if (!net_wait)
-			{
-				fill();
-				feed_audio_output();
-				if (!preroll) av_sync(elapsed);
-			}
+			fill();
+			feed_audio_output();
+			if (!preroll) av_sync(elapsed);
 			if (vt.on)
 			{
 				pthread_mutex_lock(&vt.lock);
@@ -3473,7 +3373,7 @@ typedef struct
 	char path[256]; // empty for the disc
 } source_t;
 
-static source_t sources[18];
+static source_t sources[16];
 static int num_sources = 0;
 
 static int dir_exists(const char *path)
@@ -3495,7 +3395,7 @@ static int dir_has_entries(const char *path)
 
 static void add_source(const char *label, const char *path)
 {
-	if (num_sources >= (int)(sizeof(sources) / sizeof(sources[0]))) return;
+	if (num_sources >= 16) return;
 	snprintf(sources[num_sources].label, sizeof(sources[0].label), "%s", label);
 	snprintf(sources[num_sources].path, sizeof(sources[0].path), "%s", path);
 	num_sources++;
@@ -3503,7 +3403,6 @@ static void add_source(const char *label, const char *path)
 
 static int jf_enabled(void);
 static int iptv_enabled(void);
-static int web_enabled(void);
 
 static void scan_sources(void)
 {
@@ -3540,7 +3439,6 @@ static void scan_sources(void)
 	if (dir_has_entries("/media/fat/cifs")) add_source(TR("Rete (CIFS)"), "/media/fat/cifs");
 	if (jf_enabled()) add_source("Jellyfin", "jellyfin:");
 	if (iptv_enabled()) add_source("IPTV", "iptv:");
-	if (web_enabled()) add_source(TR("Video da internet"), "web:");
 	add_source(TR("Impostazioni"), "settings:");
 	add_source(TR("Regola CRT (dimensioni e posizione)"), "crt:");
 }
@@ -5473,7 +5371,6 @@ static void show_splash(void)
 
 #include "jellyfin.c"
 #include "iptv.c"
-#include "webvideo.c"
 
 static int run_browser(void)
 {
@@ -5481,7 +5378,7 @@ static int run_browser(void)
 	while (!quit_requested)
 	{
 		scan_sources();
-		const char *labels[sizeof(sources) / sizeof(sources[0])];
+		const char *labels[16];
 		for (int i = 0; i < num_sources; i++) labels[i] = sources[i].label;
 		if (sel >= num_sources) sel = 0;
 		draw_browser(TR("Scegli la sorgente"), labels, NULL, num_sources, sel, NULL);
@@ -5511,11 +5408,6 @@ static int run_browser(void)
 		if (!strcmp(sources[sel].path, "iptv:"))
 		{
 			if (iptv_browse()) break;
-			continue;
-		}
-		if (!strcmp(sources[sel].path, "web:"))
-		{
-			if (web_browse()) break;
 			continue;
 		}
 		if (!sources[sel].path[0])
